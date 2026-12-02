@@ -162,6 +162,15 @@ h2{font-size:20px} h3{font-size:15px}
 .row .t b{font-weight:500;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .t small{color:var(--muted);font-size:12px}
 .chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:1px 7px;border-radius:99px;background:var(--sunken);color:var(--muted);white-space:nowrap}
+.lg-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.lg-resumo{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 12px}
+.lg-resumo>div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.lg-resumo b{font-size:20px;font-variant-numeric:tabular-nums}.lg-resumo small{color:var(--muted);font-size:12px;line-height:1.3}
+table.lg tr.lg-h{cursor:pointer;background:var(--sunken)}table.lg tr.lg-h td{border-top:1px solid var(--line)}
+table.lg tr.lg-s td{padding-top:8px;padding-bottom:4px;border-bottom:0}
+.lg-car{display:inline-block;width:20px;text-align:center;color:var(--muted)}
+.chip.ok{background:var(--pos-soft,var(--sunken));color:var(--pos)}
+@media (max-width:640px){.lg-resumo{grid-template-columns:1fr}.lg-resumo>div{flex-direction:row;align-items:baseline;gap:8px}}
 .chip.prev{background:var(--warn-soft);color:var(--warn)}
 .chip.imp{background:var(--warn-soft);color:var(--warn)}
 .chip.ok{background:var(--pos-soft);color:var(--pos)}
@@ -755,7 +764,7 @@ const svgI = k => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" st
 const CHECK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>';
 
 /* ============ estado ============ */
-const S = { fpModo: (() => { try { return localStorage.getItem('pf.fpModo') || 'saldo'; } catch (_) { return 'saldo'; } })(),
+const S = { lancModo: (() => { try { return localStorage.getItem('pf.lancModo') || 'grupos'; } catch (_) { return 'grupos'; } })(), lancFech: (() => { try { return JSON.parse(localStorage.getItem('pf.lancFech') || '{}'); } catch (_) { return {}; } })(), fpModo: (() => { try { return localStorage.getItem('pf.fpModo') || 'saldo'; } catch (_) { return 'saldo'; } })(),
   db: null, downloads: null, config: null, configLoaded: false,
   lancByYear: {}, lanc: new Map(), recs: new Map(), divs: new Map(), planos: new Map(), ctrl: {}, pagamentos: new Map(), compraItens: new Map(), compraListas: new Map(), compras: new Map(), cxs: new Map(),
   view: 'inicio', imps: new Map(), pgContas: new Map(), pgCfg: {}, mes: HOJE_YM, maisOpen: false, inAbOpen: false, tit: 'nycolas',
@@ -2275,7 +2284,64 @@ function emptyStart() {
 }
 
 /* ============ lançamentos ============ */
+/* forma de pagamento de um lançamento da conta: o que foi informado, senão o que o banco mostrou (no próprio lançamento ou no histórico do mesmo fornecedor/recorrência) */
+const FORMAS = [['pix', 'Pix'], ['boleto', 'Boleto'], ['debito', 'Débito automático'], ['dinheiro', 'Dinheiro'], ['folha', 'Desconto em folha'], ['transf', 'Transferência']];
+const formaNome = k => (FORMAS.find(f => f[0] === k) || [, 'Forma a definir'])[1];
+function formaTxt(t) { const d = norm(t || ''); if (/debito autom/.test(d)) return 'debito'; if (/boleto|pagamento de conta|tributos|convenio/.test(d)) return 'boleto'; if (/\bpix\b/.test(d)) return 'pix'; if (/saque|dinheiro retirado|em dinheiro/.test(d)) return 'dinheiro'; if (/transferencia|\bted\b/.test(d)) return 'transf'; return null; }
+let _formaIdx = null;
+function formaIdx() {
+  const lanc = new Map(), key = new Map(), quando = new Map();
+  for (const imp of S.imps.values()) if (imp.lancId && !imp.cartao) { const f = formaTxt(imp.descricao.split('|')[0]); if (f) lanc.set(imp.lancId, f); }
+  for (const [id, l] of S.lanc) { const f = l.forma || lanc.get(id); if (!f || l.status !== 'realizado') continue;
+    for (const k of [l.recorrencia && 'r:' + l.recorrencia, 'f:' + norm(l.fornecedor || l.descricao || '')]) if (k && (l.data || '') >= (quando.get(k) || '')) { key.set(k, f); quando.set(k, l.data || ''); } }
+  return {lanc, key};
+}
+function formaDe(it) {
+  if (it.forma) return it.forma; const r = it.recorrencia && S.recs.get(it.recorrencia); if (r?.forma) return r.forma;
+  const I = _formaIdx || (_formaIdx = formaIdx());
+  return I.lanc.get(it.id) || (it.recorrencia && I.key.get('r:' + it.recorrencia)) || I.key.get('f:' + norm(it.fornecedor || it.descricao || '')) || formaTxt(it.descricao) || null;
+}
+// grupo de um lançamento na visão "por forma de pagamento"
+function grupoLanc(it) {
+  if (isFora(it.categoria) || it.meio === 'caixinha' || /^caixinha-/.test(it.categoria || '')) return 'int';
+  if (cardById(it.meio)) return 'c:' + it.meio;
+  return it.tipo === 'entrada' ? 'ent' : 'conta';
+}
+function lancGrupos(itens) {
+  const fc = engine().faturaCaixa, sv = i => i.status === 'pulado' ? 0 : (i.tipo === 'entrada' ? 1 : -1) * (Number(i.valor) || 0);
+  const G = new Map(); for (const it of itens) { const k = grupoLanc(it); if (!G.has(k)) G.set(k, []); G.get(k).push(it); }
+  const out = [], tot = a => round2(a.reduce((x, i) => x + sv(i), 0)), abertos = a => a.filter(i => i.status === 'previsto');
+  if (G.has('conta')) { const a = G.get('conta'), sub = new Map(); for (const it of a) { const f = formaDe(it) || ''; if (!sub.has(f)) sub.set(f, []); sub.get(f).push(it); }
+    const ordem = ['boleto', 'debito', 'pix', 'transf', 'dinheiro', 'folha', ''];
+    out.push({k: 'conta', ic: '◉', t: 'Pagar pela conta', d: 'Cada item é um pagamento que vocês fazem: Pix, boleto ou débito', itens: a, tot: tot(a), ab: abertos(a),
+      subs: [...sub.entries()].sort((x, y) => ordem.indexOf(x[0]) - ordem.indexOf(y[0])).map(([f, b]) => ({n: f ? formaNome(f) : 'Forma a definir', f, itens: b, tot: tot(b)}))}); }
+  for (const c of C().cartoes) { const a = G.get('c:' + c.id); if (!a) continue;
+    const terc = c.tipo === 'terceiro', ben = c.tipo === 'beneficio', falta = ben || terc ? null : fc.restante(c.id, S.mes), pago = round2(fc.paidFor[c.id + '|' + S.mes] || 0);
+    const d = ben ? 'Benefício: sai do saldo do cartão, não tem pagamento' : terc ? `Tudo isso vira um acerto com o dono do cartão` : `${c.descontoSalario ? 'Descontado do salário em' : 'Fatura vence'} ${dm(vencData(c, S.mes))}: vocês pagam uma vez só, o total`;
+    const st = ben || terc ? '' : falta > 0.004 ? (pago > 0.004 ? `pago ${fmt(pago)} · falta ${fmt(falta)}` : `em aberto · ${fmt(falta)}`) : pago > 0.004 ? 'fatura paga' : '';
+    out.push({k: 'c:' + c.id, ic: '▭', t: `${ben ? 'Benefício' : terc ? '' : c.tipo === 'crediario' ? 'Crediário' : 'Cartão'} ${c.nome}`.trim() + (S.tit === 'casal' ? ` · ${titNome(c.titular)}` : ''), d, st, stCls: falta > 0.004 ? 'warn' : 'pos', itens: a, tot: tot(a), ab: abertos(a), card: true}); }
+  if (G.has('ent')) { const a = G.get('ent'); out.push({k: 'ent', ic: '↓', t: 'Entradas', d: 'O que entra na conta', itens: a, tot: tot(a), ab: abertos(a)}); }
+  if (G.has('int')) { const a = G.get('int'); out.push({k: 'int', ic: '⇄', t: 'Caixinhas e transferências', d: 'Dinheiro mudando de lugar: não é gasto nem receita', itens: a, tot: tot(a), ab: abertos(a)}); }
+  return out;
+}
+const LANC_FECH_DEF = k => k.startsWith('c:') || k === 'int';
+function lancAberto(k) { const v = S.lancFech?.[k]; return v === undefined ? !LANC_FECH_DEF(k) : !v; }
+function vLancGrupos(itens) {
+  const gs = lancGrupos(itens), cols = S.tit === 'casal' ? 8 : 7;
+  const acao = gs.filter(g => g.k === 'conta').reduce((a, g) => a + g.ab.length, 0) + gs.filter(g => g.card && g.st && g.stCls === 'warn').length;
+  const nCard = gs.filter(g => g.card).reduce((a, g) => a + g.itens.length, 0), nFat = gs.filter(g => g.card).length;
+  const resumo = `<div class="lg-resumo">
+    <div><b>${acao}</b><small>pagamento${acao === 1 ? '' : 's'} em aberto que dependem de vocês${nFat ? ' (contando cada fatura como um)' : ''}</small></div>
+    <div><b>${nCard}</b><small>compra${nCard === 1 ? '' : 's'} em ${nFat} cart${nFat === 1 ? 'ão' : 'ões'}: entram na fatura, sem ação separada</small></div>
+    <div><b>${itens.length}</b><small>lançamentos no total</small></div></div>`;
+  const linha = g => { const ab = lancAberto(g.k);
+    return `<tr class="lg-h" data-act="lgTog" data-k="${esc(g.k)}" aria-expanded="${ab}"><td class="m-chk"><span class="lg-car">${ab ? '▾' : '▸'}</span></td><td colspan="${cols - 3}" class="m-main"><b>${esc(g.t)}</b> <small class="muted">· ${g.itens.length} ${g.itens.length === 1 ? 'item' : 'itens'}${g.ab.length ? ` · ${g.ab.length} em aberto` : ''}</small><br><small class="muted">${esc(g.d)}</small>${g.st ? ` <span class="chip ${g.stCls === 'warn' ? 'prev' : 'ok'}">${esc(g.st)}</span>` : ''}</td><td class="r num m-val ${g.tot < 0 ? 'neg' : 'pos'}"><b>${fmtS(g.tot)}</b></td><td class="m-act"></td></tr>` +
+      (!ab ? '' : g.subs && g.subs.length > 1 ? g.subs.map(sb => `<tr class="lg-s"><td></td><td colspan="${cols - 3}"><span class="chip ${sb.f ? 'acc' : 'prev'}">${esc(sb.n)}</span> <small class="muted">${sb.itens.length} ${sb.itens.length === 1 ? 'item' : 'itens'}</small></td><td class="r num"><small>${fmtS(sb.tot)}</small></td><td></td></tr>` + sb.itens.map(rowLanc).join('')).join('') : g.itens.map(rowLanc).join('')); };
+  return `${resumo}<div class="tbl-wrap"><table class="mc has-chk lg">
+      <tbody>${gs.map(linha).join('')}</tbody></table></div>`;
+}
 function vLanc() {
+  _formaIdx = null;
   const f = S.filtro; const q = norm(f.busca);
   let itens = itensMes(S.mes).filter(i =>
     (!q || norm(i.descricao + ' ' + (i.fornecedor || '') + ' ' + catNome(i.categoria)).includes(q)) && (!f.nat || (i.natureza || 'avulso') === f.nat) && (!f.tipo || i.tipo === f.tipo) &&
@@ -2286,7 +2352,8 @@ function vLanc() {
   const meios = [['conta', 'Conta'], ...C().cartoes.map(c => [c.id, c.nome])];
   const nSt = {}; for (const i of itensMes(S.mes)) if ((!q || norm(i.descricao + ' ' + (i.fornecedor || '') + ' ' + catNome(i.categoria)).includes(q)) && (!f.tipo || i.tipo === f.tipo) && (!f.meio || (i.meio || 'conta') === f.meio) && (!f.cat || i.categoria === f.cat || catById(i.categoria)?.grupo === f.cat) && (!f.nat || (i.natureza || 'avulso') === f.nat)) nSt[i.status] = (nSt[i.status] || 0) + 1;
   const segSt = `<div class="seg sm st-seg" role="group" aria-label="Situação">${[['', 'Todos', (nSt.previsto || 0) + (nSt.realizado || 0)], ['previsto', 'Em aberto', nSt.previsto || 0], ['realizado', 'Pagos', nSt.realizado || 0], ['pulado', 'Pulados', nSt.pulado || 0]].map(([v, n, c]) => `<button data-act="fStatus" data-v="${v}" aria-pressed="${(f.status || '') === v}">${n} <small class="muted">${c}</small></button>`).join('')}</div>`;
-  return `${segSt}<div class="toolbar">
+  const segModo = `<div class="seg sm" role="group" aria-label="Organizar"><button data-act="lancModo" data-v="grupos" aria-pressed="${S.lancModo !== 'lista'}">Por forma de pagamento</button><button data-act="lancModo" data-v="lista" aria-pressed="${S.lancModo === 'lista'}">Lista</button></div>`;
+  return `<div class="lg-top">${segSt}${segModo}</div><div class="toolbar">
       <input class="input" id="f-busca" type="search" placeholder="Buscar…" title="Busca em descrição, fornecedor e categoria" value="${esc(f.busca)}" style="flex:1;min-width:180px" data-filtro="busca">
       ${(() => { const n = ['tipo', 'status', 'cat', 'meio', 'nat'].filter(k => f[k]).length; return `<button class="btn filt-btn" data-act="filtros" aria-expanded="${!!S.filtOpen}">Filtros${n ? ` (${n})` : ''}</button>`; })()}
       <div class="filt-more ${S.filtOpen ? 'open' : ''}">
@@ -2298,7 +2365,7 @@ function vLanc() {
       </div>
       ${Object.values(f).some(Boolean) ? '<button class="btn ghost sm" data-act="limpaFiltro">Limpar filtros</button>' : ''}
     </div>
-    ${itens.length ? `<div class="tbl-wrap"><table class="mc has-chk">
+    ${itens.length && S.lancModo !== 'lista' ? vLancGrupos(itens) : itens.length ? `<div class="tbl-wrap"><table class="mc has-chk">
       <thead><tr><th style="width:44px"></th><th>Descrição · fornecedor</th><th>Categoria</th><th>Meio</th>${S.tit === 'casal' ? '<th>Titular</th>' : ''}<th>Data</th><th class="r">Valor</th><th></th></tr></thead>
       <tbody>${itens.map(rowLanc).join('')}</tbody>
       <tfoot><tr><td></td><td colspan="${S.tit === 'casal' ? 5 : 4}" class="muted">${itens.length} itens</td><td class="r num m-val"><span class="pos">+${fmt(tE)}</span><br><span class="neg">−${fmt(tS)}</span>${(() => { const t = itens.filter(i => isFora(i.categoria) && i.status !== 'pulado').reduce((a, i) => a + (i.tipo === 'entrada' ? 1 : -1) * i.valor, 0); return Math.abs(t) > .004 ? `<br><span class="muted">⇄ ${fmtS(t)}</span>` : ''; })()}</td><td></td></tr></tfoot>
@@ -2312,7 +2379,7 @@ function rowLanc(it) {
     <td class="m-chk">${it.status === 'pulado' ? '' : `<button class="check ${it.status === 'realizado' ? 'on' : ''}" data-act="toggle" data-id="${esc(it.id)}" title="${it.status === 'realizado' ? 'Marcar como previsto' : 'Confirmar'}" aria-label="Alternar status">${it.status === 'realizado' ? CHECK : ''}</button>`}</td>
     <td class="m-main" ${it.status === 'pulado' ? '' : `data-act="edit" data-id="${esc(it.id)}" style="cursor:pointer"`}><span class="with-logo">${logoF(it.fornecedor || it.descricao)}<span><b style="font-weight:500">${esc(it.descricao)}</b>${par}${it.natureza && !['avulso', 'transferencia', 'ajuste'].includes(it.natureza) ? ` <span class="chip acc">${esc(natNome(it.natureza))}</span>` : ''}${it.virtual ? ' <span class="chip acc">recorrente</span>' : ''}${it.status === 'previsto' ? ' <span class="chip prev">previsto</span>' : ''}${it.status === 'pulado' ? ' <span class="chip">pulado</span>' : ''}${it.impulso ? ' <span class="chip imp">impulso</span>' : ''}${it.fornecedor ? `<br><small>${fornTag(it.fornecedor)}</small>` : ''}</span></span></td>
     <td class="muted m-sub">${esc(catNome(it.categoria))}</td>
-    <td class="muted m-sub">${esc(meioNome(it.meio))}</td>
+    <td class="muted m-sub">${(it.meio || 'conta') === 'conta' && it.tipo === 'saida' && !isFora(it.categoria) && !/^caixinha-/.test(it.categoria || '') ? (() => { const fm = formaDe(it); return fm ? esc(formaNome(fm)) : '<span class="warn">Pix ou boleto?</span>'; })() : esc(meioNome(it.meio))}</td>
     ${S.tit === 'casal' ? `<td class="muted m-sub">${esc(titNome(it.titular))}</td>` : ''}
     <td class="muted num m-sub">${dd && mm ? dd + '/' + mm : ''}</td>
     <td class="r num m-val ${isFora(it.categoria) ? 'muted' : it.tipo === 'saida' ? 'neg' : 'pos'}">${isFora(it.categoria) ? '⇄ ' : ''}${it.tipo === 'saida' ? '−' : '+'}${fmt(it.valor)}</td>
@@ -3550,7 +3617,7 @@ function catOptions(tipo, sel, comTransf) {
 
 /* ============ formulário de lançamento ============ */
 function findItem(id) {
-  if (id.startsWith('v:')) { for (const a of engine().byMonth.values()) { const f = a.find(x => x.id === id); if (f) return f; } return null; }
+  if (/^v[a-z]*:/.test(id)) { for (const a of engine().byMonth.values()) { const f = a.find(x => x.id === id); if (f) return f; } return null; }
   const l = S.lanc.get(id); return l ? {...l, id} : null;
 }
 const catTransf = dir => { const cs = C().categorias.filter(c => grpById(c.grupo)?.tipo === 'transferencia'); return (dir === 'out' ? cs.find(c => c.id === 'interno-out') : cs.find(c => c.id === 'interno-in')) || cs[dir === 'out' ? 0 : 1] || cs[0]; };
@@ -3573,10 +3640,10 @@ function openLanc(it) {
     if (it.tipo === 'entrada' && it.par && S.lanc.get(it.par)) { const o = S.lanc.get(it.par); it = {...o, id: it.par}; }
     para = it.tipo === 'entrada' ? it.titular : outroTit(it.titular);
   }
-  S.form = {id: it?.id || null, virtual: !!it?.virtual, recorrencia: it?.recorrencia || null, parcela: it?.parcela || null, par: it?.par || null,
+  S.form = {id: it?.id || null, virtual: !!it?.virtual, distrib: !!it?.distrib, recorrencia: it?.recorrencia || null, parcela: it?.parcela || null, par: it?.par || null,
     modo, tipo: modo === 'entrada' ? 'entrada' : 'saida', valor: it ? String(it.valor).replace('.', ',') : '', descricao: it?.descricao || '', categoria: it?.categoria || '',
     fornecedor: it?.fornecedor || '', natureza: it?.natureza || '', titular: it && modo === 'transf' && it.tipo === 'entrada' ? outroTit(it.titular) : (it?.titular || tit), para,
-    data: it?.data || dataDef, meio: it?.meio || 'conta', parcelas: 1, status: it?.status || '', repetir: false, competencia: it?.competencia || null, obs: it?.obs || '', impulso: !!it?.impulso};
+    forma: it?.forma || (it?.recorrencia && S.recs.get(it.recorrencia)?.forma) || '', data: it?.data || dataDef, meio: it?.meio || 'conta', parcelas: 1, status: it?.status || '', repetir: false, competencia: it?.competencia || null, obs: it?.obs || '', impulso: !!it?.impulso};
   if (it && S.form.modo !== 'transf') { const sug = catDoFornecedor(S.form.fornecedor, S.form.tipo); if (sug && sug !== S.form.categoria) S.form.sugCat = sug; }
   drawForm(novo);
 }
@@ -3613,8 +3680,8 @@ function drawForm(novo) {
   const np = Number(F.parcelas) || 1;
   const natDef = F.natureza || (np > 1 ? 'parcelado' : F.repetir ? 'recorrente' : 'avulso');
   $('#modal').innerHTML = `<div class="scrim" data-act="closeScrim"><form class="sheet" id="lanc-form" autocomplete="off">
-    <div class="sheet-head"><h2>${IM ? 'Lançar do banco' : novo ? 'Novo lançamento' : F.virtual ? 'Lançamento recorrente' : tr ? 'Editar transferência' : 'Editar lançamento'}</h2><button type="button" class="icon-btn" data-act="close" aria-label="Fechar">✕</button></div>
-    ${F.virtual ? `<div class="hint">Este valor vem de uma recorrência. Salvar aqui grava só ${ymLong(F.competencia)}; para mudar todos os meses, edite a recorrência.</div>` : ''}
+    <div class="sheet-head"><h2>${IM ? 'Lançar do banco' : novo ? 'Novo lançamento' : F.distrib ? 'Distribuição de lucros' : F.virtual ? 'Lançamento recorrente' : tr ? 'Editar transferência' : 'Editar lançamento'}</h2><button type="button" class="icon-btn" data-act="close" aria-label="Fechar">✕</button></div>
+    ${F.distrib ? `<div class="hint">Valor calculado pelo app com o que sobra na PJ em ${ymLong(F.competencia)}. Ao salvar, grava os dois lados juntos: a saída da PJ e a entrada no PF, com o valor e a data que você informar.</div>` : F.virtual ? `<div class="hint">Este valor vem de uma recorrência. Salvar aqui grava só ${ymLong(F.competencia)}; para mudar todos os meses, edite a recorrência.</div>` : ''}
     ${F.parcela ? `<div class="hint">Parcela ${F.parcela.n} de ${F.parcela.total}. A alteração vale só para esta parcela.</div>` : ''}
     ${F.obs ? `<div class="hint">${esc(F.obs)}</div>` : ''}
     ${IM ? `<div class="hint">No banco: <b>${esc(imp.descricao)}</b><br><small>${esc(imp.conta || '')} · valor, data e conta vêm do banco.</small></div>
@@ -3635,6 +3702,7 @@ function drawForm(novo) {
       <div class="field"><label for="fl-data">Data</label><input class="input" type="date" id="fl-data" value="${F.data}" data-f="data" required ${IM ? 'readonly' : ''}></div>
       ${IM ? `<div class="field"><label>${imp.tipo === 'saida' ? 'Pago com' : 'Recebido em'}</label><input class="input" value="${esc(imp.cartao ? 'Cartão ' + (cardById(imp.meio)?.nome || '') : 'Conta / Pix / débito')}" readonly></div>` : tr && (isCx(F.titular) || isCx(F.para)) ? '<div></div>' : `<div class="field"><label for="fl-meio">${tr ? 'Sai de' : 'Pago com'}</label><select class="input" id="fl-meio" data-f="meio"><option value="conta">Conta / Pix / débito</option>${cards.map(k => `<option value="${k.id}" ${k.id === F.meio ? 'selected' : ''}>Cartão ${esc(k.nome)}</option>`).join('')}</select></div>`}
     </div>
+    ${!IM && F.modo === 'saida' && F.meio === 'conta' ? `<div class="field"><label for="fl-forma">Como é pago</label><select class="input" id="fl-forma" data-f="forma"><option value="">Descobrir pelo banco</option>${FORMAS.map(([k, n]) => `<option value="${k}" ${F.forma === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>` : ''}
     ${IM ? '' : novo && F.modo === 'saida' ? `<div class="field"><label for="fl-parc">Parcelas</label><select class="input" id="fl-parc" data-f="parcelas">${Array.from({length: 24}, (_, i) => i + 1).map(n => `<option value="${n}" ${n === np ? 'selected' : ''}>${n === 1 ? 'À vista' : n + '×'}</option>`).join('')}</select></div>` :
       `<div class="field"><label for="fl-status">Status</label><select class="input" id="fl-status" data-f="status"><option value="realizado" ${statusDef === 'realizado' ? 'selected' : ''}>Confirmado</option><option value="previsto" ${statusDef === 'previsto' ? 'selected' : ''}>Previsto</option></select></div>`}
     ${!tr && F.tipo === 'saida' && F.categoria !== 'impulsos' ? `<label class="switch"><input type="checkbox" id="fl-imp" data-f="impulso" ${F.impulso ? 'checked' : ''}>Foi impulso ou besteira? (conta no teto de impulsos, sem mudar a categoria)</label>` : ''}
@@ -3642,7 +3710,7 @@ function drawForm(novo) {
     ${novo && !tr && !IM ? `<label class="switch"><input type="checkbox" id="fl-rep" data-f="repetir" ${F.repetir ? 'checked' : ''} ${np > 1 ? 'disabled' : ''}>Repetir todo mês (cria uma recorrência)</label>` : ''}
     <div class="sheet-foot">
       ${!novo && !F.virtual ? `<button type="button" class="btn danger" data-act="askDel">Excluir</button>` : ''}
-      ${F.virtual ? `<button type="button" class="btn" data-act="editRec" data-id="${esc(F.recorrencia)}">Editar recorrência</button>` : ''}
+      ${F.virtual && F.recorrencia ? `<button type="button" class="btn" data-act="editRec" data-id="${esc(F.recorrencia)}">Editar recorrência</button>` : ''}
       <span style="flex:1"></span><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn primary" ${S.readOnly ? 'disabled' : ''}>${IM ? 'Lançar' : 'Salvar'}</button></div>
     <div id="confirm-area"></div>
   </form></div>`;
@@ -3701,6 +3769,7 @@ async function submitLanc() {
   const card = cardById(F.meio);
   const comp = F.id && !F.virtual && F.competencia && !F.dirtyComp ? F.competencia : (card ? competenciaCartao(card, F.data) : F.data.slice(0, 7));
   const status = F.status || (comp > HOJE_YM && !card ? 'previsto' : 'realizado');
+  if (F.distrib) { closeModal(); return confirmaDistrib(F.competencia, {valor: round2(v), data: F.data, status}); } // distribuição: grava os dois lados (PJ e PF) juntos
   if (F.modo === 'transf' && (isCx(F.titular) || isCx(F.para))) {
     if (F.para === F.titular) return toast('Origem e destino precisam ser diferentes.');
     const old = F.id && !F.virtual ? S.lanc.get(F.id) || {} : {};
@@ -3733,7 +3802,7 @@ async function submitLanc() {
   if (!F.categoria) return toast('Escolha uma categoria.');
   const np = Number(F.parcelas) || 1;
   const natureza = F.natureza || (np > 1 ? 'parcelado' : F.repetir ? 'recorrente' : 'avulso');
-  const base = {tipo: F.tipo, titular: F.titular, data: F.data, descricao: F.descricao.trim(), fornecedor: F.fornecedor.trim(), natureza, categoria: F.categoria, meio: F.meio, origem: 'manual', impulso: F.tipo === 'saida' && F.categoria !== 'impulsos' && !!F.impulso};
+  const base = {tipo: F.tipo, titular: F.titular, data: F.data, descricao: F.descricao.trim(), fornecedor: F.fornecedor.trim(), natureza, categoria: F.categoria, meio: F.meio, forma: F.meio === 'conta' && F.tipo === 'saida' ? F.forma || null : null, origem: 'manual', impulso: F.tipo === 'saida' && F.categoria !== 'impulsos' && !!F.impulso};
   closeModal();
   if (F.id && !F.virtual) {
     const old = S.lanc.get(F.id) || {}; const novo = {...old, ...base, origem: old.origem || 'manual', valor: round2(v), competencia: comp, status, editado: true};
@@ -3742,7 +3811,7 @@ async function submitLanc() {
   if (F.virtual) { const id = 'rx-' + uid(), d = {...base, valor: round2(v), competencia: F.competencia, status, recorrencia: F.recorrencia, origem: 'recorrencia'};
     return put('lancamentos', id, d).then(ok => ok && toast('Salvo: ' + ondeCai(d), () => del('lancamentos', id))); }
   if (F.repetir) {
-    const ok = await put('recorrencias', 'rc-' + uid(), {tipo: F.tipo, titular: F.titular, descricao: base.descricao, fornecedor: base.fornecedor, natureza, categoria: F.categoria, valor: round2(v), meio: F.meio, dia: Number(F.data.slice(8)), inicio: comp, fim: null, ativo: true});
+    const ok = await put('recorrencias', 'rc-' + uid(), {tipo: F.tipo, titular: F.titular, descricao: base.descricao, fornecedor: base.fornecedor, natureza, categoria: F.categoria, valor: round2(v), meio: F.meio, forma: base.forma, dia: Number(F.data.slice(8)), inicio: comp, fim: null, ativo: true});
     return ok && toast('Recorrência criada. Ela aparece em todos os meses a partir de ' + ymLong(comp) + '.');
   }
   if (np > 1) {
@@ -3872,9 +3941,9 @@ async function toggle(id) {
   return put('lancamentos', id, {...old, status: old.status === 'realizado' ? 'previsto' : 'realizado'});
 }
 function limpaVirtual(it) { const {id, virtual, valorOriginal, consumido, controle, distrib, ...rest} = it; return {...rest, status: 'realizado', origem: 'recorrencia'}; }
-async function confirmaDistrib(ym) {
+async function confirmaDistrib(ym, ov = {}) {
   const E = engine().byMonth.get(ym) || []; const a = E.find(i => i.id === 'vd:pj:' + ym), b = E.find(i => i.id === 'vd:pf:' + ym); if (!a || !b) return;
-  const id = 'ds-' + uid(); const clean = x => { const {id: _, virtual, distrib, valorOriginal, consumido, ...r} = x; return {...r, status: 'realizado', origem: 'distribuicao'}; };
+  const id = 'ds-' + uid(); const clean = x => { const {id: _, virtual, distrib, valorOriginal, consumido, ...r} = x; return {...r, status: 'realizado', origem: 'distribuicao', ...ov, competencia: (ov.data || r.data || ym).slice(0, 7)}; };
   const ok = await putMany('lancamentos', [[id, {...clean(a), par: id + '-pf'}], [id + '-pf', {...clean(b), par: id}]]);
   if (ok) toast('Distribuição confirmada nos dois lados.');
 }
@@ -3952,6 +4021,8 @@ document.addEventListener('click', async e => {
     case 'movDia': { const it = findItem(el.dataset.id); if (!it) break; const d = new Date((it.data || S.mes + '-01') + 'T12:00:00'); d.setDate(d.getDate() + Number(el.dataset.n)); await moverItem(el.dataset.id, `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`); break; }
     case 'ativGrp': { const st = S.openAtiv || (S.openAtiv = new Set()); st.has(el.dataset.a) ? st.delete(el.dataset.a) : st.add(el.dataset.a); render(); break; }
     case 'fStatus': S.filtro.status = el.dataset.v || ''; render(); break;
+    case 'lancModo': S.lancModo = el.dataset.v; try { localStorage.setItem('pf.lancModo', S.lancModo); } catch (_) {} render(); break;
+    case 'lgTog': { const k = el.dataset.k; S.lancFech[k] = lancAberto(k); try { localStorage.setItem('pf.lancFech', JSON.stringify(S.lancFech)); } catch (_) {} render(); break; }
     case 'limpaFiltro': S.filtro = {busca: '', tipo: '', status: '', cat: '', meio: '', nat: ''}; render(); break;
     case 'grp': { const g = el.dataset.g; S.openGroups.has(g) ? S.openGroups.delete(g) : S.openGroups.add(g); render(); break; }
     case 'grpAll': if (S.openGroups.size) S.openGroups.clear(); else { C().grupos.forEach(g => S.openGroups.add(g.id)); ['fora-inv', 'fora-tr', 'atv-op', 'atv-fin', 'atv-inv', 'atv-tr', 'atv-aj'].forEach(k => S.openGroups.add(k)); } render(); break;
@@ -4086,6 +4157,7 @@ document.addEventListener('input', e => {
       }
       return;
     }
+    if (k === 'meio') { S.form.dirtyComp = true; drawForm(!S.form.id); return; }
     if (k === 'titular' || k === 'parcelas' || k === 'para') {
       if (k === 'titular' && !C().cartoes.find(c => c.id === S.form.meio && c.titular === t.value)) S.form.meio = 'conta';
       if (k === 'titular' && S.form.para === t.value) S.form.para = isCx(t.value) ? pessoas()[0].id : outroTit(t.value);
