@@ -958,16 +958,17 @@ function engine() {
   }
   // cartões em regime de caixa a partir do mês atual: sai o que foi pago no mês + o que falta pagar da fatura que vence no mês
   const cardIds = new Set(C().cartoes.map(c => c.id));
-  const cis = {}, totFat = {}, paidFor = {}, paidIn = {}, realConta = {};
+  const cis = {}, totFat = {}, paidFor = {}, paidIn = {}, realConta = {}, movConta = {}, pagDia = {};
   for (const [ym, arr] of byMonth) for (const it of arr) {
     if (it.status === 'pulado') continue; const v = Number(it.valor) || 0, sg = it.tipo === 'entrada' ? 1 : -1;
     if (cardIds.has(it.meio)) { ((cis[it.titular] ||= {})[ym] = ((cis[it.titular] ||= {})[ym] || 0) + sg * v); const k = it.meio + '|' + ym; totFat[k] = (totFat[k] || 0) - sg * v; }
-    else if (it.status === 'realizado' && ym === HOJE_YM && it.meio !== 'caixinha') realConta[it.titular] = (realConta[it.titular] || 0) + sg * v;
+    else if (it.status === 'realizado' && ym === HOJE_YM && it.meio !== 'caixinha') { const dt = it.data || ym + '-01'; (movConta[it.titular] ||= []).push([dt, sg * v]); if (dt <= HOJE) realConta[it.titular] = (realConta[it.titular] || 0) + sg * v; } // saldo de hoje: só o que já aconteceu (realizado com data futura fica para o dia dele)
   }
   for (const p of S.pagamentos.values()) {
     const card = cardById(p.cartao); if (!card || !p.data) continue; const [y, mo, d] = p.data.split('-').map(Number);
     let F = `${y}-${pad(mo)}`; if (!card.descontoSalario && d > (card.vencimento || 10)) F = ymAdd(F, 1); if (p.fatura) F = p.fatura; // pagamento antecipado aponta a fatura; desconto em folha: abate a fatura do próprio mês
     paidFor[p.cartao + '|' + F] = (paidFor[p.cartao + '|' + F] || 0) + (Number(p.valor) || 0);
+    if (p.data.slice(0, 7) === HOJE_YM) (pagDia[card.titular] ||= []).push([p.data, Number(p.valor) || 0]);
     if (p.data <= HOJE) { const k = card.titular + '|' + p.data.slice(0, 7); paidIn[k] = (paidIn[k] || 0) + (Number(p.valor) || 0); }
   }
   const restante = (cid, F) => Math.max(0, round2((totFat[cid + '|' + F] || 0) - (paidFor[cid + '|' + F] || 0)));
@@ -1003,6 +1004,8 @@ function engine() {
     }
   }
   hoje.casal = round2(pessoas().reduce((s, p) => s + (hoje[p.id] || 0), 0));
+  // saldo da conta no app num dia do mês atual (para comparar com o banco na hora em que a Pluggy leu o banco)
+  const contaEm = (t, d) => { const sd = saldo[t]?.[HOJE_YM]; if (!sd) return null; let v = sd.ini; for (const [dt, x] of movConta[t] || []) if (dt <= d) v += x; for (const [dt, x] of pagDia[t] || []) if (dt <= d) v -= x; return round2(v); };
   // parte já paga de cada item (regime de caixa): cartão a partir do mês atual = fatura quitada; demais = status
   const fracFat = (cid, F) => { const tt = totFat[cid + '|' + F] || 0; return tt > 0.004 && (paidFor[cid + '|' + F] || 0) >= tt - 0.01 ? 1 : 0; }; // item do cartão só conta como realizado com a fatura quitada
   const realDe = it => { if (it.status === 'pulado') return 0; const v = Number(it.valor) || 0; if (cardIds.has(it.meio) && it.competencia >= HOJE_YM && cardById(it.meio)?.tipo !== 'beneficio') return round2(v * fracFat(it.meio, it.competencia)); return it.status === 'realizado' ? v : 0; };
@@ -1019,7 +1022,7 @@ function engine() {
       saldo.casal[m] = {ini: round2(ini + prevY), fim: round2(fim + yieldAcc)};
     }
   }
-  S.cache = {byMonth, flow, saldo, start, end, hoje, faturaCaixa};
+  S.cache = {byMonth, flow, saldo, start, end, hoje, contaEm, faturaCaixa};
   return S.cache;
 }
 function itensMes(ym, tit = S.tit) {
@@ -1503,6 +1506,11 @@ function comparaHTML(ym, tit) {
 }
 
 /* ============ diferença de saldo sem transação ============ */
+function diaLocal(iso) { if (!iso) return null; const d = new Date(iso); return isNaN(d) ? null : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+function appNaLeitura(t) { // saldo da conta no app no dia em que a Pluggy leu o banco de t (o banco ainda não viu o que veio depois)
+  const lido = [...S.pgContas.values()].filter(c => c.tipo === 'BANK' && c.meio === 'conta' && c.titular === t).map(c => diaLocal(c.itemAtualizado)).filter(Boolean).sort()[0];
+  return lido && lido < HOJE ? engine().contaEm(t, lido) : (ponte(HOJE_YM, t)?.hoje ?? null);
+}
 function difSemTransacao(c, dif) { // o banco mudou o saldo, mas não há transação pendente da conta para explicar
   if (Math.abs(dif) < 0.5 || S.readOnly) return '';
   const pend = [...S.imps.values()].some(i => i.estado === 'novo' && i.accountId === c.accountId);
@@ -1611,9 +1619,15 @@ function vBanco() {
       let app = null, dif = null;
       if (c.tipo === 'BANK' && c.meio === 'conta') { // titular com mais de um banco: compara a soma das contas com o saldo do app (na última conta)
         const irmas = contas.filter(o => o.tipo === 'BANK' && o.meio === 'conta' && o.titular === c.titular);
-        if (irmas[irmas.length - 1] === c) { const P = ponte(HOJE_YM, c.titular); app = P?.hoje ?? null;
+        if (irmas[irmas.length - 1] === c) { const E = engine(), hj = ponte(HOJE_YM, c.titular)?.hoje ?? null;
+          // o banco mostra o saldo de quando a Pluggy leu (pode ser de ontem): compara com o app naquele mesmo dia
+          const lido = irmas.map(o => diaLocal(o.itemAtualizado)).filter(Boolean).sort()[0], ate = lido && lido < HOJE ? lido : HOJE;
+          app = ate < HOJE ? E.contaEm(c.titular, ate) : hj; const depois = hj != null && app != null && ate < HOJE ? round2(hj - app) : 0;
+          const notaDepois = Math.abs(depois) >= 0.011 ? `<br><span class="muted">Comparado com o app em ${ate.split('-').reverse().slice(0, 2).join('/')}, dia da última leitura do banco. O que foi lançado no app depois disso (${fmtS(depois)}) ainda não aparece no banco; saldo no app hoje: ${fmt(hj)}.</span>` : '';
           if (app != null && irmas.length > 1) { const soma = round2(irmas.reduce((a, o) => a + Number(o.saldo || 0), 0)); dif = round2(soma - app);
-            return `<div class="in-cx"><span class="n"><b>${esc(contaNome(c))}</b><small>${esc(titNome(c.titular))} · conta · ${defasTag(c.itemAtualizado)}</small>${difSemTransacao(c, dif)}</span><span class="r"><b>${fmt(c.saldo)}</b></span><small class="cmp">Soma dos bancos de ${esc(titNome(c.titular))}: ${fmt(soma)} · ${Math.abs(dif) < 0.011 ? '<span class="pos">igual ao app</span>' : `no app ${fmt(app)} · <span class="${dif < 0 ? 'neg' : 'warn'}">diferença ${fmtS(dif)}</span>`}</small></div>`; } } }
+            return `<div class="in-cx"><span class="n"><b>${esc(contaNome(c))}</b><small>${esc(titNome(c.titular))} · conta · ${defasTag(c.itemAtualizado)}</small>${difSemTransacao(c, dif)}</span><span class="r"><b>${fmt(c.saldo)}</b></span><small class="cmp">Soma dos bancos de ${esc(titNome(c.titular))}: ${fmt(soma)} · ${Math.abs(dif) < 0.011 ? '<span class="pos">igual ao app</span>' : `no app ${fmt(app)} · <span class="${dif < 0 ? 'neg' : 'warn'}">diferença ${fmtS(dif)}</span>`}${notaDepois}</small></div>`; }
+          if (app != null && notaDepois) { dif = round2(Number(c.saldo) - app);
+            return `<div class="in-cx"><span class="n"><b>${esc(contaNome(c))}</b><small>${esc(titNome(c.titular))} · conta · ${defasTag(c.itemAtualizado)}</small>${difSemTransacao(c, dif)}</span><span class="r"><b>${fmt(c.saldo)}</b>${Math.abs(dif) < 0.011 ? '<small class="pos">igual ao app</small>' : ''}</span><small class="cmp">${Math.abs(dif) < 0.011 ? '' : `No app ${fmt(app)} · <span class="${dif < 0 ? 'neg' : 'warn'}">diferença ${fmtS(dif)}</span>`}${notaDepois}</small></div>`; } } }
       else if (c.tipo === 'CREDIT') { const cd = cardById(c.meio); if (cd) { const Lc = limiteCartao(cd); app = round2(Lc.usado); } }
       if (app != null) dif = round2(Number(c.saldo) - app);
       return `<div class="in-cx"><span class="n"><b>${esc(contaNome(c))}</b><small>${esc(titNome(c.titular))} · ${c.tipo === 'CREDIT' ? 'cartão (usado)' : 'conta'}${c.limite ? ` · limite ${fmt(c.limite)}` : ''} · ${defasTag(c.itemAtualizado)}</small>${app != null ? difSemTransacao(c, dif) : ''}</span>
@@ -1946,7 +1960,7 @@ function vInicio() {
         <div class="in-kpi"><span>Investido</span><b>${fmt(cxHoje)}</b></div>
       </div>
       ${tit === 'casal' ? `<div class="in-split">${ids.map(t => { const Pt = ponte(ym, t); return Pt ? `<span>${esc(titNome(t))}: <b>${fmt(Pt.hoje)}</b> → ${fmt(Pt.fim)}</span>` : ''; }).join('')}</div>` : ''}
-      ${(() => { const cs = [...S.pgContas.values()].filter(c => c.tipo === 'BANK' && c.meio === 'conta' && ids.includes(c.titular)); if (!cs.length) return ''; const tsB = [...new Set(cs.map(c => c.titular))], appH = round2(tsB.reduce((a, t) => a + (ponte(ym, t)?.hoje || 0), 0)), b = round2(cs.reduce((a, c) => a + Number(c.saldo || 0), 0)), dif = round2(b - appH), at = S.pgCfg.status?.ultimaSync;
+      ${(() => { const cs = [...S.pgContas.values()].filter(c => c.tipo === 'BANK' && c.meio === 'conta' && ids.includes(c.titular)); if (!cs.length) return ''; const tsB = [...new Set(cs.map(c => c.titular))], appH = round2(tsB.reduce((a, t) => a + (appNaLeitura(t) ?? ponte(ym, t)?.hoje ?? 0), 0)), b = round2(cs.reduce((a, c) => a + Number(c.saldo || 0), 0)), dif = round2(b - appH), at = S.pgCfg.status?.ultimaSync;
         return `<div class="in-split" style="margin-top:12px"><span>${tit === 'casal' ? `Banco (${tsB.map(titNome).map(esc).join(', ')})` : 'No banco'}${at ? ` (${new Date(at).toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})})` : ''}: <b>${fmt(b)}</b> ${Math.abs(dif) < 0.011 ? '<span class="pos">· confere</span>' : `<span class="warn">· diferença ${fmtS(dif)}</span>`}</span></div>`; })()}
       ${P.cur && tit !== 'casal' ? `<div style="margin-top:12px"><button class="btn sm" data-act="conciliar">Conferir com o banco</button></div>` : ''}
     </section>
