@@ -848,7 +848,14 @@ function recNoMes(r, m) {
 }
 function recProxMeses(r, de, k) { const out = []; for (let m = de, i = 0; out.length < k && i < 60; m = ymAdd(m, 1), i++) if (recNoMes(r, m)) out.push(m); return out; }
 function recFreqTxt(r) { if (Array.isArray(r.meses) && r.meses.length) return r.meses.length === 12 ? 'todo mês' : 'em ' + r.meses.map(n => MES3[n - 1]).join(', '); const n = Number(r.cada) || 1; return n <= 1 ? 'todo mês' : n === 12 ? 'uma vez por ano' : `a cada ${n} meses`; }
-function recData(r, m) { return r.diaUtil5 ? quintoDiaUtil(m) : `${m}-${pad(Math.min(r.dia || 1, 28))}`; } // dia fixo ou 5º dia útil
+function recData(r, m) { // dia fixo ou 5º dia útil
+  const base = r.diaUtil5 ? quintoDiaUtil(m) : `${m}-${pad(Math.min(r.dia || 1, 28))}`;
+  // no cartão, o mês da recorrência é o mês da fatura: a data prevista fica dentro do ciclo dessa fatura (ex.: fatura de dezembro = compras de novembro)
+  const card = r.meio && r.meio !== 'conta' && r.meio !== 'caixinha' ? cardById(r.meio) : null;
+  if (!card || card.tipo === 'beneficio' || r.diaUtil5 || competenciaCartao(card, base) === m) return base;
+  for (const k of [-1, 1, -2]) { const d = `${ymAdd(m, k)}-${base.slice(8)}`; if (competenciaCartao(card, d) === m) return d; }
+  return base;
+}
 function recValor(r, m) {
   if (r.pctDe) { const b = S.recs.get(r.pctDe); if (b) return round2(recValor(b, m) * (Number(r.pct) || 0) / 100); }
   let v = Number(r.valor) || 0;
@@ -888,7 +895,9 @@ function engine() {
     let m = r.inicio < start ? start : r.inicio;
     const last = r.fim && r.fim < end ? r.fim : end;
     while (m <= last) {
-      if (recNoMes(r, m) && !recLinks.has(rid + '|' + m)) push(m, {id:'v:' + rid + ':' + m, virtual:true, recorrencia:rid, tipo:r.tipo, titular:r.titular, competencia:m, data:recData(r, m), valor:recValor(r, m), descricao:r.descricao, categoria:r.categoria, meio:r.meio || 'conta', status:'previsto', fornecedor:r.fornecedor || '', natureza:r.natureza || 'recorrente', controle:r.controle || null, caixinha:r.caixinha || null, envelope:!!r.envelope, tetoMeio:r.tetoMeio || null});
+      const cardR = r.meio && r.meio !== 'conta' && r.meio !== 'caixinha' ? cardById(r.meio) : null; // fatura já fechada sem a cobrança: ela não entra mais nessa fatura
+      const fechou = cardR && cardR.tipo !== 'beneficio' && cardR.tipo !== 'terceiro' && m >= HOJE_YM && fechamentoData(cardR, m) <= HOJE;
+      if (!fechou && recNoMes(r, m) && !recLinks.has(rid + '|' + m)) push(m, {id:'v:' + rid + ':' + m, virtual:true, recorrencia:rid, tipo:r.tipo, titular:r.titular, competencia:m, data:recData(r, m), valor:recValor(r, m), descricao:r.descricao, categoria:r.categoria, meio:r.meio || 'conta', status:'previsto', fornecedor:r.fornecedor || '', natureza:r.natureza || 'recorrente', controle:r.controle || null, caixinha:r.caixinha || null, envelope:!!r.envelope, tetoMeio:r.tetoMeio || null});
       m = ymAdd(m, 1);
     }
   }
