@@ -772,7 +772,7 @@ const S = { lancModo: (() => { try { return localStorage.getItem('pf.lancModo') 
   db: null, downloads: null, config: null, configLoaded: false,
   lancByYear: {}, lanc: new Map(), recs: new Map(), divs: new Map(), planos: new Map(), ctrl: {}, pagamentos: new Map(), compraItens: new Map(), compraListas: new Map(), compras: new Map(), cxs: new Map(),
   view: 'inicio', imps: new Map(), pgContas: new Map(), pgCfg: {}, mes: HOJE_YM, maisOpen: false, inAbOpen: false, tit: 'nycolas',
-  filtro: {busca: '', tipo: '', status: '', cat: '', meio: '', nat: ''},
+  filtro: {busca: '', tipo: '', status: '', cat: '', meio: '', nat: '', proj: ''},
   cartaoSel: null, fatMes: null, openGroups: new Set(), imp: null, cache: null, readOnly: false,
 };
 try { const v = localStorage.getItem('pf.tit'); if (v) S.tit = v; const w = localStorage.getItem('pf.view'); if (w && localStorage.getItem('pf.v2')) S.view = w; else localStorage.setItem('pf.v2', '1'); } catch (e) {}
@@ -2386,31 +2386,42 @@ function progHTML(it) {
   const fim = P.depois < 0.005 ? '<b>última parcela</b>' : `depois desta, faltam ${fmt(P.depois)} · até ${ymShort(P.ult)}`;
   return `<span class="parc" title="Já pago ${fmt(P.pago)} de ${fmt(P.tot)}"><span class="parc-n">${P.n} de ${P.T}</span><span class="parc-bar"><i style="width:${Math.round(P.pct * 100)}%"></i></span><span class="parc-t">${Math.round(P.pct * 100)}% pago · ${fim}</span></span>`;
 }
+function projetos() { const set = new Set(); for (const it of S.lanc.values()) if (it.projeto) set.add(it.projeto); return [...set].sort((a, b) => a.localeCompare(b)); }
+function projResumoHTML(p) { // soma o projeto em todos os meses: gastos menos estornos, sem transferências internas
+  const its = [...S.lanc.values()].filter(i => i.projeto === p && i.status !== 'pulado' && !isFora(i.categoria));
+  const porCat = new Map(); let tot = 0, prev = 0;
+  for (const i of its) { const v = (i.tipo === 'saida' ? 1 : -1) * (Number(i.valor) || 0); tot += v; if (i.status === 'previsto') prev += v; porCat.set(i.categoria, (porCat.get(i.categoria) || 0) + v); }
+  const linhas = [...porCat].sort((a, b) => b[1] - a[1]).map(([c, v]) => `<span class="chip">${esc(catNome(c))} ${fmt(round2(v))}</span>`).join(' ');
+  const meses = [...new Set(its.map(i => i.competencia).filter(Boolean))].sort().map(ymShort).join(', ');
+  return `<div class="panel" style="margin:0 0 12px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline"><b>Projeto ${esc(p)}</b><span class="num"><b>${fmt(round2(tot))}</b> líquido em ${its.length} lançamentos${prev > .004 ? ` · ${fmt(round2(prev))} previsto` : ''}</span></div><div class="muted" style="font-size:13px;margin:4px 0 8px">Todos os meses (${esc(meses)}); estornos abatem o gasto; transferências entre vocês ficam de fora. A lista abaixo mostra só o mês aberto.</div><div style="display:flex;flex-wrap:wrap;gap:6px">${linhas}</div></div>`;
+}
 function vLanc() {
   _formaIdx = null; _serIdx = null;
   const f = S.filtro; const q = norm(f.busca);
   let itens = itensMes(S.mes).filter(i =>
     (!q || norm(i.descricao + ' ' + (i.fornecedor || '') + ' ' + catNome(i.categoria)).includes(q)) && (!f.nat || (i.natureza || 'avulso') === f.nat) && (!f.tipo || i.tipo === f.tipo) &&
-    (f.status ? i.status === f.status : i.status !== 'pulado') && (!f.cat || i.categoria === f.cat || catById(i.categoria)?.grupo === f.cat) && (!f.meio || (i.meio || 'conta') === f.meio));
+    (f.status ? i.status === f.status : i.status !== 'pulado') && (!f.cat || i.categoria === f.cat || catById(i.categoria)?.grupo === f.cat) && (!f.meio || (i.meio || 'conta') === f.meio) && (!f.proj || i.projeto === f.proj));
   itens.sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === 'entrada' ? -1 : 1) || (a.data || '').localeCompare(b.data || '') || a.descricao.localeCompare(b.descricao));
   const tE = itens.filter(i => i.tipo === 'entrada' && i.status !== 'pulado' && !isFora(i.categoria)).reduce((s, i) => s + i.valor, 0);
   const tS = itens.filter(i => i.tipo === 'saida' && i.status !== 'pulado' && !isFora(i.categoria)).reduce((s, i) => s + i.valor, 0);
   const meios = [['conta', 'Conta'], ...C().cartoes.map(c => [c.id, c.nome])];
-  const nSt = {}; for (const i of itensMes(S.mes)) if ((!q || norm(i.descricao + ' ' + (i.fornecedor || '') + ' ' + catNome(i.categoria)).includes(q)) && (!f.tipo || i.tipo === f.tipo) && (!f.meio || (i.meio || 'conta') === f.meio) && (!f.cat || i.categoria === f.cat || catById(i.categoria)?.grupo === f.cat) && (!f.nat || (i.natureza || 'avulso') === f.nat)) nSt[i.status] = (nSt[i.status] || 0) + 1;
+  const nSt = {}; for (const i of itensMes(S.mes)) if ((!q || norm(i.descricao + ' ' + (i.fornecedor || '') + ' ' + catNome(i.categoria)).includes(q)) && (!f.tipo || i.tipo === f.tipo) && (!f.meio || (i.meio || 'conta') === f.meio) && (!f.cat || i.categoria === f.cat || catById(i.categoria)?.grupo === f.cat) && (!f.nat || (i.natureza || 'avulso') === f.nat) && (!f.proj || i.projeto === f.proj)) nSt[i.status] = (nSt[i.status] || 0) + 1;
   const segSt = `<div class="seg sm st-seg" role="group" aria-label="Situação">${[['', 'Todos', (nSt.previsto || 0) + (nSt.realizado || 0)], ['previsto', 'Em aberto', nSt.previsto || 0], ['realizado', 'Pagos', nSt.realizado || 0], ['pulado', 'Pulados', nSt.pulado || 0]].map(([v, n, c]) => `<button data-act="fStatus" data-v="${v}" aria-pressed="${(f.status || '') === v}">${n} <small class="muted">${c}</small></button>`).join('')}</div>`;
   const segModo = `<div class="seg sm" role="group" aria-label="Organizar"><button data-act="lancModo" data-v="grupos" aria-pressed="${S.lancModo !== 'lista'}">Por forma de pagamento</button><button data-act="lancModo" data-v="lista" aria-pressed="${S.lancModo === 'lista'}">Lista</button></div>`;
   return `<div class="lg-top">${segSt}${segModo}</div><div class="toolbar">
       <input class="input" id="f-busca" type="search" placeholder="Buscar…" title="Busca em descrição, fornecedor e categoria" value="${esc(f.busca)}" style="flex:1;min-width:180px" data-filtro="busca">
-      ${(() => { const n = ['tipo', 'status', 'cat', 'meio', 'nat'].filter(k => f[k]).length; return `<button class="btn filt-btn" data-act="filtros" aria-expanded="${!!S.filtOpen}">Filtros${n ? ` (${n})` : ''}</button>`; })()}
+      ${(() => { const n = ['tipo', 'status', 'cat', 'meio', 'nat', 'proj'].filter(k => f[k]).length; return `<button class="btn filt-btn" data-act="filtros" aria-expanded="${!!S.filtOpen}">Filtros${n ? ` (${n})` : ''}</button>`; })()}
       <div class="filt-more ${S.filtOpen ? 'open' : ''}">
       <select class="input" id="f-tipo" data-filtro="tipo"><option value="">Entradas e saídas</option><option value="entrada" ${f.tipo === 'entrada' ? 'selected' : ''}>Só entradas</option><option value="saida" ${f.tipo === 'saida' ? 'selected' : ''}>Só saídas</option></select>
       <select class="input" id="f-status" data-filtro="status"><option value="">Confirmados e previstos</option><option value="realizado" ${f.status === 'realizado' ? 'selected' : ''}>Confirmados</option><option value="previsto" ${f.status === 'previsto' ? 'selected' : ''}>Previstos</option><option value="pulado" ${f.status === 'pulado' ? 'selected' : ''}>Pulados</option></select>
       <select class="input" id="f-cat" data-filtro="cat"><option value="">Todas as categorias</option>${C().grupos.map(g => `<optgroup label="${esc(g.nome)}"><option value="${g.id}" ${f.cat === g.id ? 'selected' : ''}>Todo o grupo ${esc(g.nome)}</option>${C().categorias.filter(c => c.grupo === g.id && (!c.oculta || c.id === f.cat)).map(c => `<option value="${c.id}" ${f.cat === c.id ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</optgroup>`).join('')}</select>
       <select class="input" id="f-meio" data-filtro="meio"><option value="">Conta e cartões</option>${meios.map(([id, n]) => `<option value="${id}" ${f.meio === id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       <select class="input" id="f-nat" data-filtro="nat"><option value="">Toda natureza</option>${NATUREZAS.map(([id, n]) => `<option value="${id}" ${f.nat === id ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      ${projetos().length ? `<select class="input" id="f-proj" data-filtro="proj"><option value="">Todos os projetos</option>${projetos().map(p => `<option value="${esc(p)}" ${f.proj === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}
       </div>
       ${Object.values(f).some(Boolean) ? '<button class="btn ghost sm" data-act="limpaFiltro">Limpar filtros</button>' : ''}
     </div>
+    ${f.proj ? projResumoHTML(f.proj) : ''}
     ${itens.length && S.lancModo !== 'lista' ? vLancGrupos(itens) : itens.length ? `<div class="tbl-wrap"><table class="mc has-chk">
       <thead><tr><th style="width:44px"></th><th>Descrição · fornecedor</th><th>Categoria</th><th>Meio</th>${S.tit === 'casal' ? '<th>Titular</th>' : ''}<th>Data</th><th class="r">Valor</th><th></th></tr></thead>
       <tbody>${itens.map(rowLanc).join('')}</tbody>
@@ -2423,7 +2434,7 @@ function rowLanc(it) {
   const [, mm, dd] = (it.data || '').split('-');
   return `<tr class="${cls}">
     <td class="m-chk">${it.status === 'pulado' ? '' : `<button class="check ${it.status === 'realizado' ? 'on' : ''}" data-act="toggle" data-id="${esc(it.id)}" title="${it.status === 'realizado' ? 'Marcar como previsto' : 'Confirmar'}" aria-label="Alternar status">${it.status === 'realizado' ? CHECK : ''}</button>`}</td>
-    <td class="m-main" ${it.status === 'pulado' ? '' : `data-act="edit" data-id="${esc(it.id)}" style="cursor:pointer"`}><span class="with-logo">${logoF(it.fornecedor || it.descricao)}<span><b style="font-weight:500">${esc(it.descricao)}</b>${par}${it.natureza && !['avulso', 'transferencia', 'ajuste'].includes(it.natureza) ? ` <span class="chip acc">${esc(natNome(it.natureza))}</span>` : ''}${it.virtual && it.natureza !== 'recorrente' ? ' <span class="chip acc">recorrente</span>' : ''}${it.status === 'previsto' ? ' <span class="chip prev">previsto</span>' : ''}${it.status === 'pulado' ? ' <span class="chip">pulado</span>' : ''}${it.impulso ? ' <span class="chip imp">impulso</span>' : ''}${it.fornecedor ? `<br><small>${fornTag(it.fornecedor)}</small>` : ''}${progHTML(it)}</span></span></td>
+    <td class="m-main" ${it.status === 'pulado' ? '' : `data-act="edit" data-id="${esc(it.id)}" style="cursor:pointer"`}><span class="with-logo">${logoF(it.fornecedor || it.descricao)}<span><b style="font-weight:500">${esc(it.descricao)}</b>${par}${it.natureza && !['avulso', 'transferencia', 'ajuste'].includes(it.natureza) ? ` <span class="chip acc">${esc(natNome(it.natureza))}</span>` : ''}${it.virtual && it.natureza !== 'recorrente' ? ' <span class="chip acc">recorrente</span>' : ''}${it.status === 'previsto' ? ' <span class="chip prev">previsto</span>' : ''}${it.status === 'pulado' ? ' <span class="chip">pulado</span>' : ''}${it.impulso ? ' <span class="chip imp">impulso</span>' : ''}${it.projeto ? ` <span class="chip acc" title="Projeto">${esc(it.projeto)}</span>` : ''}${it.fornecedor ? `<br><small>${fornTag(it.fornecedor)}</small>` : ''}${progHTML(it)}</span></span></td>
     <td class="muted m-sub">${esc(catNome(it.categoria))}</td>
     <td class="muted m-sub">${(it.meio || 'conta') === 'conta' && it.tipo === 'saida' && !isFora(it.categoria) && !/^caixinha-/.test(it.categoria || '') ? (() => { const fm = formaDe(it); return fm ? esc(formaNome(fm)) : '<span class="warn">Pix ou boleto?</span>'; })() : esc(meioNome(it.meio))}</td>
     ${S.tit === 'casal' ? `<td class="muted m-sub">${esc(titNome(it.titular))}</td>` : ''}
@@ -3689,7 +3700,7 @@ function openLanc(it) {
   S.form = {id: it?.id || null, virtual: !!it?.virtual, distrib: !!it?.distrib, recorrencia: it?.recorrencia || null, parcela: it?.parcela || null, par: it?.par || null,
     modo, tipo: modo === 'entrada' ? 'entrada' : 'saida', valor: it ? String(it.valor).replace('.', ',') : '', descricao: it?.descricao || '', categoria: it?.categoria || '',
     fornecedor: it?.fornecedor || '', natureza: it?.natureza || '', titular: it && modo === 'transf' && it.tipo === 'entrada' ? outroTit(it.titular) : (it?.titular || tit), para,
-    forma: it?.forma || (it?.recorrencia && S.recs.get(it.recorrencia)?.forma) || '', data: it?.data || dataDef, meio: it?.meio || 'conta', parcelas: 1, status: it?.status || '', repetir: false, competencia: it?.competencia || null, obs: it?.obs || '', impulso: !!it?.impulso};
+    forma: it?.forma || (it?.recorrencia && S.recs.get(it.recorrencia)?.forma) || '', data: it?.data || dataDef, meio: it?.meio || 'conta', parcelas: 1, status: it?.status || '', repetir: false, competencia: it?.competencia || null, obs: it?.obs || '', impulso: !!it?.impulso, projeto: it?.projeto || ''};
   if (it && S.form.modo !== 'transf') { const sug = catDoFornecedor(S.form.fornecedor, S.form.tipo); if (sug && sug !== S.form.categoria) S.form.sugCat = sug; }
   drawForm(novo);
 }
@@ -3743,7 +3754,8 @@ function drawForm(novo) {
         <div class="field"><label for="fl-forn">Fornecedor</label><input class="input" id="fl-forn" list="dl-forn" value="${esc(F.fornecedor)}" data-f="fornecedor" placeholder="A quem pagou: Angeloni, Uber…"><datalist id="dl-forn">${forns.map(d => `<option value="${esc(d)}">`).join('')}</datalist></div>
         <div class="field"><label for="fl-nat">Natureza</label><select class="input" id="fl-nat" data-f="natureza">${NATUREZAS.filter(n => !['transferencia', 'ajuste'].includes(n[0])).map(([id, n]) => `<option value="${id}" ${id === natDef ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
       <div class="field"><label for="fl-cat">Categoria</label><select class="input" id="fl-cat" data-f="categoria" required><option value="">Escolha…</option>${catOptions(F.tipo, F.categoria)}<option value="__nova">+ Nova categoria…</option></select>${F.novaCat ? novaCatHTML(F.tipo, 'form') : ''}<div id="fl-sugcat">${sugCatHTML()}</div></div>
-      <div class="field"><label for="fl-tit">Titular</label><select class="input" id="fl-tit" data-f="titular">${c.titulares.map(t => `<option value="${t.id}" ${t.id === F.titular ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></div>`}
+      <div class="field"><label for="fl-tit">Titular</label><select class="input" id="fl-tit" data-f="titular">${c.titulares.map(t => `<option value="${t.id}" ${t.id === F.titular ? 'selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></div>
+      <div class="field"><label for="fl-proj">Projeto ou saída (opcional)</label><input class="input" id="fl-proj" list="dl-proj" value="${esc(F.projeto || '')}" data-f="projeto" placeholder="Ex.: Curitiba dez/26 — agrupa gastos de uma viagem ou evento"><datalist id="dl-proj">${projetos().map(p => `<option value="${esc(p)}">`).join('')}</datalist></div>`}
     <div class="fields2">
       <div class="field"><label for="fl-data">Data</label><input class="input" type="date" id="fl-data" value="${F.data}" data-f="data" required ${IM ? 'readonly' : ''}></div>
       ${IM ? `<div class="field"><label>${imp.tipo === 'saida' ? 'Pago com' : 'Recebido em'}</label><input class="input" value="${esc(imp.cartao ? 'Cartão ' + (cardById(imp.meio)?.nome || '') : 'Conta / Pix / débito')}" readonly></div>` : tr && (isCx(F.titular) || isCx(F.para)) ? '<div></div>' : `<div class="field"><label for="fl-meio">${tr ? 'Sai de' : 'Pago com'}</label><select class="input" id="fl-meio" data-f="meio"><option value="conta">Conta / Pix / débito</option>${cards.map(k => `<option value="${k.id}" ${k.id === F.meio ? 'selected' : ''}>Cartão ${esc(k.nome)}</option>`).join('')}</select></div>`}
@@ -3848,7 +3860,7 @@ async function submitLanc() {
   if (!F.categoria) return toast('Escolha uma categoria.');
   const np = Number(F.parcelas) || 1;
   const natureza = F.natureza || (np > 1 ? 'parcelado' : F.repetir ? 'recorrente' : 'avulso');
-  const base = {tipo: F.tipo, titular: F.titular, data: F.data, descricao: F.descricao.trim(), fornecedor: F.fornecedor.trim(), natureza, categoria: F.categoria, meio: F.meio, forma: F.meio === 'conta' && F.tipo === 'saida' ? F.forma || null : null, origem: 'manual', impulso: F.tipo === 'saida' && F.categoria !== 'impulsos' && !!F.impulso};
+  const base = {tipo: F.tipo, titular: F.titular, data: F.data, descricao: F.descricao.trim(), fornecedor: F.fornecedor.trim(), natureza, categoria: F.categoria, meio: F.meio, forma: F.meio === 'conta' && F.tipo === 'saida' ? F.forma || null : null, origem: 'manual', impulso: F.tipo === 'saida' && F.categoria !== 'impulsos' && !!F.impulso, projeto: (F.projeto || '').trim() || null};
   closeModal();
   if (F.id && !F.virtual) {
     const old = S.lanc.get(F.id) || {}; const novo = {...old, ...base, origem: old.origem || 'manual', valor: round2(v), competencia: comp, status, editado: true};
@@ -4069,11 +4081,11 @@ document.addEventListener('click', async e => {
     case 'fStatus': S.filtro.status = el.dataset.v || ''; render(); break;
     case 'lancModo': S.lancModo = el.dataset.v; try { localStorage.setItem('pf.lancModo', S.lancModo); } catch (_) {} render(); break;
     case 'lgTog': { const k = el.dataset.k; S.lancFech[k] = lancAberto(k); try { localStorage.setItem('pf.lancFech', JSON.stringify(S.lancFech)); } catch (_) {} render(); break; }
-    case 'limpaFiltro': S.filtro = {busca: '', tipo: '', status: '', cat: '', meio: '', nat: ''}; render(); break;
+    case 'limpaFiltro': S.filtro = {busca: '', tipo: '', status: '', cat: '', meio: '', nat: '', proj: ''}; render(); break;
     case 'grp': { const g = el.dataset.g; S.openGroups.has(g) ? S.openGroups.delete(g) : S.openGroups.add(g); render(); break; }
     case 'grpAll': if (S.openGroups.size) S.openGroups.clear(); else { C().grupos.forEach(g => S.openGroups.add(g.id)); ['fora-inv', 'fora-tr', 'atv-op', 'atv-fin', 'atv-inv', 'atv-tr', 'atv-aj'].forEach(k => S.openGroups.add(k)); } render(); break;
     case 'fluxoVisao': S.fluxoVisao = el.dataset.v; render(); break;
-    case 'cellGo': S.mes = el.dataset.m; S.filtro = {busca: '', tipo: '', status: '', cat: el.dataset.c, meio: '', nat: ''}; S.view = 'lanc'; S.cache = null; render(); break;
+    case 'cellGo': S.mes = el.dataset.m; S.filtro = {busca: '', tipo: '', status: '', cat: el.dataset.c, meio: '', nat: '', proj: ''}; S.view = 'lanc'; S.cache = null; render(); break;
     case 'card': S.cartaoSel = el.dataset.id; S.fatMes = null; render(); break;
     case 'cardInat': S.cartaoInat = !S.cartaoInat; render(); break;
     case 'fat': S.fatMes = el.dataset.m; render(); break;
@@ -4162,7 +4174,7 @@ document.addEventListener('click', async e => {
       const item = {nome: n, categoria: $('#cpn-cat').value, unidade: 'un', freq: 'eventual', qtdPadrao: 1, ativo: true, codigos: [], regra: '', ...(isNaN(pr) ? {} : {preco: round2(pr)})};
       S.compraItens.set(id, item); const ab = cpAberta(); if (ab) cpSet(ab[0], c => { c.itens[id] = {vai: true, qtd: 1}; }); await put('compraItens', id, item); break; }
     case 'fornPer': S.fornPer = Number(el.dataset.n); render(); break;
-    case 'fornGo': S.filtro = {busca: el.dataset.f, tipo: '', status: '', cat: '', meio: '', nat: ''}; S.view = 'lanc'; render(); window.scrollTo(0, 0); break;
+    case 'fornGo': S.filtro = {busca: el.dataset.f, tipo: '', status: '', cat: '', meio: '', nat: '', proj: ''}; S.view = 'lanc'; render(); window.scrollTo(0, 0); break;
   }
 });
 $('#fab').addEventListener('click', () => openLanc(null));
