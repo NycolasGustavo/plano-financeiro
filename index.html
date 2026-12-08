@@ -1817,6 +1817,10 @@ function destinoHTML(ym, tit) {
       ${D.apo > 0.004 ? ln('Guardar nos investimentos', D.apo, '− ', 'aportes previstos do mês') : ''}
       ${(() => { const T = tetoImp(ym, tit); if (!T && D.env < 0.005) return ''; const g = gastoImp(ym, tit); return ln('Teto de besteiras disponível', D.env, D.env > 0.004 ? '− ' : '', T ? (g > T + 0.004 ? `usou ${fmt(g)} de ${fmt(T)}: estourou em ${fmt(g - T)}` : `usou ${fmt(g)} de ${fmt(T)} · o que não gastar vira sobra`) : 'o que não gastar vira sobra'); })()}
       ${Math.abs(D.outros) > 0.004 ? ln('Rendimentos e ajustes', D.outros, D.outros < 0 ? '− ' : '+ ') : ''}
+      ${(() => { const vc = itensMes(ym, tit).find(i => i.id === 'vcm:' + tit + ':' + ym), aj = vc ? (vc.tipo === 'entrada' ? vc.valor : -vc.valor) : 0;
+        const res = round2(D.sobra - aj - (D.P.ini ?? 0)), rs = (C().caixaMinimo || {})[tit]?.cx ? S.cxs.get(C().caixaMinimo[tit].cx)?.nome : 'a reserva';
+        return ln(`Resultado de ${mesN}, sem a reserva`, res, res < 0 ? '− ' : '+ ', res < -0.004 ? 'o que entra no mês não cobre o que sai' : 'o que entra no mês cobre o que sai e ainda sobra', res < -0.004 ? 'neg' : 'pos') +
+          (aj > 0.004 ? ln(`Sai de ${esc(rs)} para cobrir o mês`, aj, '+ ', 'resgate automático no dia em que o saldo ficaria abaixo do caixa mínimo', 'wv') : ''); })()}
       ${(() => { const cm = (C().caixaMinimo || {})[tit], min = Number(cm?.valor) || 0, rs = cm?.cx ? S.cxs.get(cm.cx)?.nome : null;
         if (!min) return ln(`Sobra livre no fim de ${mesN}`, D.sobra, D.sobra < 0 ? '− ' : '', D.sobra > 0.004 ? `no fechamento, vai para "${SOBRA_NOME}"${cx ? '' : ' (a caixinha é criada na primeira vez)'}` : D.sobra < -0.004 ? 'o mês fecha no vermelho: revise o teto ou os aportes' : 'tudo já tem destino', 'tot ' + (D.sobra < -0.004 ? 'neg' : ''));
         const ex = round2(D.sobra - min);
@@ -2467,7 +2471,13 @@ function fluxoDiario(ym, tit) {
   let start = cur ? round2(hoje - ev.filter(e => e.real).reduce((a, e) => a + e.v, 0)) : round2(P.ini);
   let soma = start; for (const e of ev) soma += e.v;
   const dif = round2(P.fim - soma); if (Math.abs(dif) > 0.01) ev.push({d: fimM, v: dif, n: 'Rendimentos e ajustes'});
-  ev.sort((a, b) => a.d.localeCompare(b.d) || (b.real === a.real ? 0 : b.real ? 1 : -1) || b.v - a.v);
+  const ordena = () => ev.sort((a, b) => a.d.localeCompare(b.d) || (b.real === a.real ? 0 : b.real ? 1 : -1) || b.v - a.v);
+  ordena();
+  // resgate automático da reserva (caixa mínimo): entra no dia em que o saldo ficaria abaixo do mínimo, não no último dia do mês
+  const cmMin = idsDe(tit).reduce((a, t) => a + (Number((C().caixaMinimo || {})[t]?.valor) || 0), 0);
+  for (const r of ev.filter(e => /^vcm:/.test(e.id || '') && e.v > 0)) { let s = start, dd = null;
+    for (const e of ev) { if (e === r) continue; s = round2(s + e.v); if (s < cmMin - 0.004 && e.d >= ini) { dd = e.d; break; } }
+    if (dd && dd < r.d) { r.d = dd; ordena(); } }
   const dias = []; let saldo = start;
   for (let k = 1; k <= nDias; k++) {
     const iso = `${ym}-${pad(k)}`, its = ev.filter(e => e.d === iso), ab = saldo;
