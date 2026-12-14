@@ -993,6 +993,7 @@ function engine() {
     for (let m = ymAdd(HOJE_YM, 1); m <= end; m = ymAdd(m, 1)) {
       const sd = saldo[t][m]; if (!sd) continue;
       const ini = round2(sd.ini - shift), fim0 = round2(sd.fim - shift), aj = round2(fim0 - min);
+      if (cm.pausadoAte && m <= cm.pausadoAte) { saldo[t][m] = {ini, fim: fim0}; continue; } // caixa mínimo pausado: o saldo corre livre, sem guardar nem resgatar
       if (Math.abs(aj) > 0.004) {
         const base = {virtual: true, cxAuto: true, competencia: m, data: `${m}-${pad(new Date(Number(m.slice(0, 4)), Number(m.slice(5)), 0).getDate())}`, meio: 'conta', status: 'previsto', titular: t, caixinha: cx, natureza: 'transferencia', fornecedor: S.cxs.get(cx).nome, valor: Math.abs(aj)};
         push(m, aj > 0 ? {...base, id: 'vcm:' + t + ':' + m, tipo: 'saida', categoria: 'caixinha-aporte', descricao: `Acima do caixa mínimo → ${S.cxs.get(cx).nome}`}
