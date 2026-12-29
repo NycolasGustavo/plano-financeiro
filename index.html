@@ -933,6 +933,10 @@ function engine() {
     for (const it of arr) { if (it.status !== 'previsto') continue; const tm = it.tetoMeio || (it.recorrencia && S.recs.get(it.recorrencia)?.tetoMeio); if (!tm) continue;
       const k = it.titular + '|' + tm, p = gasto[k] || 0; if (p <= 0.004) continue;
       const v = Number(it.valor) || 0, use = Math.min(p, v); if (it.valorOriginal == null) it.valorOriginal = v; it.valor = round2(v - use); it.consumido = round2((it.consumido || 0) + use); gasto[k] = p - use; }
+    // o que sobra do teto é gasto previsto NO cartão: entra na fatura desse mês e sai do caixa no vencimento dela (não na conta, no dia 1)
+    for (const it of arr) { if (it.status !== 'previsto') continue; const tm = it.tetoMeio || (it.recorrencia && S.recs.get(it.recorrencia)?.tetoMeio); const c = tm && cardById(tm); if (!c || c.tipo === 'beneficio') continue;
+      if (it.meio !== tm) { it.meioOriginal = it.meio; it.meio = tm; }
+      if (fechamentoData(c, it.competencia) <= HOJE && it.valor > 0) { it.consumido = round2((it.consumido || 0) + it.valor); it.valor = 0; } } // fatura já fechada: não cabe mais gasto nela
   }
   // PJ: o que sobra no mês vira distribuição de lucros para o PF (previsto, até haver uma distribuição real)
   const pj = pjId(), pf = C().pjDistribuiPara || pessoas()[0]?.id, pjIni = si[pj]?.competencia;
@@ -2466,7 +2470,7 @@ function fluxoDiario(ym, tit) {
     ev.push({d, v: it.tipo === 'entrada' ? v : -v, n: it.descricao, id: it.id, real, cat: it.categoria, move: !real && !/^v[dc]m?:|^vcm:|^vd:/.test(it.id) && !it.distrib, atrasado: !real && it.data && it.data < ini});
   }
   if (cur) for (const p of S.pagamentos.values()) { const c = cardById(p.cartao); if (!c || !ids.includes(c.titular) || !p.data?.startsWith(ym) || p.data > HOJE) continue; ev.push({d: p.data, v: -(Number(p.valor) || 0), n: `Fatura ${c.nome} (paga)`, real: true}); }
-  for (const f of P.faturas) if (f.falta > 0.004) { let d = `${ym}-${pad(Math.min(f.card.vencimento || 10, nDias))}`; if (d < ini) d = ini; ev.push({d, v: -f.falta, n: `Fatura ${f.card.nome}`, card: f.card.id}); }
+  for (const f of P.faturas) if (f.falta > 0.004) { let d = vencData(f.card, ym); if (d > fimM) d = fimM; if (d < ini) d = ini; ev.push({d, v: -f.falta, n: `Fatura ${f.card.nome}`, card: f.card.id}); }
   // saldo no início do mês: no mês atual, parte do saldo de hoje e desfaz o que já aconteceu
   const hoje = cur ? round2(P.hoje) : null;
   let start = cur ? round2(hoje - ev.filter(e => e.real).reduce((a, e) => a + e.v, 0)) : round2(P.ini);
