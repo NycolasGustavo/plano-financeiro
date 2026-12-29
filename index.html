@@ -848,6 +848,8 @@ function recNoMes(r, m) {
 }
 function recProxMeses(r, de, k) { const out = []; for (let m = de, i = 0; out.length < k && i < 60; m = ymAdd(m, 1), i++) if (recNoMes(r, m)) out.push(m); return out; }
 function recFreqTxt(r) { if (Array.isArray(r.meses) && r.meses.length) return r.meses.length === 12 ? 'todo mês' : 'em ' + r.meses.map(n => MES3[n - 1]).join(', '); const n = Number(r.cada) || 1; return n <= 1 ? 'todo mês' : n === 12 ? 'uma vez por ano' : `a cada ${n} meses`; }
+function cartaoFatura(id) { const c = id && id !== 'conta' && id !== 'caixinha' ? cardById(id) : null; return c && c.tipo !== 'beneficio' && c.tipo !== 'terceiro' ? c : null; } // cartão que gera fatura própria
+function recDataUso(r, m) { return r.diaUtil5 ? quintoDiaUtil(m) : `${m}-${pad(Math.min(r.dia || 1, 28))}`; } // data da compra no mês de uso
 function recData(r, m) { // dia fixo ou 5º dia útil
   const base = r.diaUtil5 ? quintoDiaUtil(m) : `${m}-${pad(Math.min(r.dia || 1, 28))}`;
   // no cartão, o mês da recorrência é o mês da fatura: a data prevista fica dentro do ciclo dessa fatura (ex.: fatura de dezembro = compras de novembro)
@@ -883,7 +885,7 @@ function engine() {
   for (const [id, l] of S.lanc) {
     if (!l || !l.competencia) continue;
     push(l.competencia, {...l, id});
-    if (l.recorrencia) recLinks.add(l.recorrencia + '|' + l.competencia);
+    if (l.recorrencia) recLinks.add(l.recorrencia + '|' + (cartaoFatura(l.meio) && l.data ? l.data.slice(0, 7) : l.competencia)); // no cartão, o mês da recorrência é o mês da compra
   }
   const months = [...byMonth.keys()].sort();
   const si = C().saldoInicial || {};
@@ -895,9 +897,15 @@ function engine() {
     let m = r.inicio < start ? start : r.inicio;
     const last = r.fim && r.fim < end ? r.fim : end;
     while (m <= last) {
-      const cardR = r.meio && r.meio !== 'conta' && r.meio !== 'caixinha' ? cardById(r.meio) : null; // fatura já fechada sem a cobrança: ela não entra mais nessa fatura
-      const fechou = cardR && cardR.tipo !== 'beneficio' && cardR.tipo !== 'terceiro' && m >= HOJE_YM && fechamentoData(cardR, m) <= HOJE;
-      if (!fechou && recNoMes(r, m) && !recLinks.has(rid + '|' + m)) push(m, {id:'v:' + rid + ':' + m, virtual:true, recorrencia:rid, tipo:r.tipo, titular:r.titular, competencia:m, data:recData(r, m), valor:recValor(r, m), descricao:r.descricao, categoria:r.categoria, meio:r.meio || 'conta', status:'previsto', fornecedor:r.fornecedor || '', natureza:r.natureza || 'recorrente', controle:r.controle || null, caixinha:r.caixinha || null, envelope:!!r.envelope, tetoMeio:r.tetoMeio || null});
+      // cartão: m é o mês da COMPRA. A compra cai na fatura cujo ciclo cobre a data (competenciaCartao) e é paga no vencimento dela.
+      // Compra prevista com data que já passou e não aconteceu não entra mais (a fatura dela fechou ou vai fechar sem ela).
+      const cardR = cartaoFatura(r.tetoMeio || r.meio);
+      if (cardR) {
+        if (recNoMes(r, m) && !recLinks.has(rid + '|' + m)) { const d = recDataUso(r, m), F = competenciaCartao(cardR, d);
+          if (d >= HOJE) push(F, {id:'v:' + rid + ':' + m, virtual:true, recorrencia:rid, mesUso:m, tipo:r.tipo, titular:r.titular, competencia:F, data:d, valor:recValor(r, m), descricao:r.descricao, categoria:r.categoria, meio:cardR.id, meioOriginal:r.tetoMeio ? (r.meio || 'conta') : undefined, status:'previsto', fornecedor:r.fornecedor || '', natureza:r.natureza || 'recorrente', controle:r.controle || null, caixinha:r.caixinha || null, envelope:!!r.envelope, tetoMeio:r.tetoMeio || null}); }
+        m = ymAdd(m, 1); continue;
+      }
+      if (recNoMes(r, m) && !recLinks.has(rid + '|' + m)) push(m, {id:'v:' + rid + ':' + m, virtual:true, recorrencia:rid, tipo:r.tipo, titular:r.titular, competencia:m, data:recData(r, m), valor:recValor(r, m), descricao:r.descricao, categoria:r.categoria, meio:r.meio || 'conta', status:'previsto', fornecedor:r.fornecedor || '', natureza:r.natureza || 'recorrente', controle:r.controle || null, caixinha:r.caixinha || null, envelope:!!r.envelope, tetoMeio:r.tetoMeio || null});
       m = ymAdd(m, 1);
     }
   }
@@ -926,18 +934,14 @@ function engine() {
       if (resta < v) { it.valorOriginal = v; it.valor = resta; it.consumido = round2(v - resta); }
     }
   }
-  // teto de gastos de um cartão (recorrência com tetoMeio): o que já está na fatura desse cartão (compras feitas e previstas) abate a previsão
-  for (const arr of byMonth.values()) {
+  // teto de gastos de um cartão (recorrência com tetoMeio): as compras desse cartão no MESMO MÊS DE USO (feitas e previstas) abatem o teto;
+  // o que sobra já é um previsto dentro da fatura que cobre aquele mês (criado acima no cartão) e sai do caixa no vencimento dela
+  { const usoDe = it => it.mesUso || (it.data || it.competencia + '-01').slice(0, 7), ehTeto = it => it.tetoMeio || (it.recorrencia && S.recs.get(it.recorrencia)?.tetoMeio);
     const gasto = {};
-    for (const it of arr) if (it.status !== 'pulado' && it.tipo === 'saida' && it.meio && !isFora(it.categoria)) { const k = it.titular + '|' + it.meio; gasto[k] = (gasto[k] || 0) + (Number(it.valor) || 0); }
-    for (const it of arr) { if (it.status !== 'previsto') continue; const tm = it.tetoMeio || (it.recorrencia && S.recs.get(it.recorrencia)?.tetoMeio); if (!tm) continue;
-      const k = it.titular + '|' + tm, p = gasto[k] || 0; if (p <= 0.004) continue;
-      const v = Number(it.valor) || 0, use = Math.min(p, v); if (it.valorOriginal == null) it.valorOriginal = v; it.valor = round2(v - use); it.consumido = round2((it.consumido || 0) + use); gasto[k] = p - use; }
-    // o que sobra do teto é gasto previsto NO cartão: entra na fatura desse mês e sai do caixa no vencimento dela (não na conta, no dia 1)
-    for (const it of arr) { if (it.status !== 'previsto') continue; const tm = it.tetoMeio || (it.recorrencia && S.recs.get(it.recorrencia)?.tetoMeio); const c = tm && cardById(tm); if (!c || c.tipo === 'beneficio') continue;
-      if (it.meio !== tm) { it.meioOriginal = it.meio; it.meio = tm; }
-      if (fechamentoData(c, it.competencia) <= HOJE && it.valor > 0) { it.consumido = round2((it.consumido || 0) + it.valor); it.valor = 0; } } // fatura já fechada: não cabe mais gasto nela
-  }
+    for (const arr of byMonth.values()) for (const it of arr) if (it.status !== 'pulado' && it.tipo === 'saida' && it.meio && !isFora(it.categoria) && !ehTeto(it)) { const k = it.titular + '|' + it.meio + '|' + usoDe(it); gasto[k] = (gasto[k] || 0) + (Number(it.valor) || 0); }
+    for (const arr of byMonth.values()) for (const it of arr) { if (it.status !== 'previsto') continue; const tm = ehTeto(it); if (!tm) continue;
+      const k = it.titular + '|' + tm + '|' + usoDe(it), p = gasto[k] || 0; if (p <= 0.004) continue;
+      const v = Number(it.valor) || 0, use = Math.min(p, v); if (it.valorOriginal == null) it.valorOriginal = v; it.valor = round2(v - use); it.consumido = round2((it.consumido || 0) + use); gasto[k] = p - use; } }
   // PJ: o que sobra no mês vira distribuição de lucros para o PF (previsto, até haver uma distribuição real)
   const pj = pjId(), pf = C().pjDistribuiPara || pessoas()[0]?.id, pjIni = si[pj]?.competencia;
   if (pj && pf && pjIni) for (let m = pjIni; m <= end; m = ymAdd(m, 1)) {
@@ -2339,7 +2343,7 @@ function lancGrupos(itens) {
       subs: [...sub.entries()].sort((x, y) => ordem.indexOf(x[0]) - ordem.indexOf(y[0])).map(([f, b]) => ({n: f ? formaNome(f) : 'Forma a definir', f, itens: b, tot: tot(b)}))}); }
   for (const c of C().cartoes) { const a = G.get('c:' + c.id); if (!a) continue;
     const terc = c.tipo === 'terceiro', ben = c.tipo === 'beneficio', falta = ben || terc ? null : fc.restante(c.id, S.mes), pago = round2(fc.paidFor[c.id + '|' + S.mes] || 0);
-    const d = ben ? 'Benefício: sai do saldo do cartão, não tem pagamento' : terc ? `Tudo isso vira um acerto com o dono do cartão` : `${c.descontoSalario ? 'Descontado do salário em' : 'Fatura vence'} ${dm(vencData(c, S.mes))}: vocês pagam uma vez só, o total`;
+    const d = ben ? 'Benefício: sai do saldo do cartão, não tem pagamento' : terc ? `Tudo isso vira um acerto com o dono do cartão` : `Compras de ${cicloTxt(c, S.mes)} · ${c.descontoSalario ? 'descontado do salário em' : 'fatura vence'} ${dm(vencData(c, S.mes))}: vocês pagam uma vez só, o total`;
     const st = ben || terc ? '' : falta > 0.004 ? (pago > 0.004 ? `pago ${fmt(pago)} · falta ${fmt(falta)}` : `em aberto · ${fmt(falta)}`) : pago > 0.004 ? 'fatura paga' : '';
     out.push({k: 'c:' + c.id, ic: '▭', t: `${ben ? 'Benefício' : terc ? '' : c.tipo === 'crediario' ? 'Crediário' : 'Cartão'} ${c.nome}`.trim() + (S.tit === 'casal' ? ` · ${titNome(c.titular)}` : ''), d, st, stCls: falta > 0.004 ? 'warn' : 'pos', itens: a, tot: tot(a), ab: abertos(a), card: true}); }
   if (G.has('ent')) { const a = G.get('ent'); out.push({k: 'ent', ic: '↓', t: 'Entradas', d: 'O que entra na conta', itens: a, tot: tot(a), ab: abertos(a)}); }
@@ -2734,7 +2738,7 @@ function vCartoes() {
       </section>
       <section class="panel">
         <div class="panel-head"><h3>${card.tipo === 'beneficio' ? 'Gastos de' : 'Fatura de'} ${ymLong(fm)} <span class="chip ${stc}">${stl}</span></h3><b class="num">${fmt(tot)}</b></div>
-        ${card.tipo === 'beneficio' ? '' : `<p class="muted" style="margin:-6px 0 10px;font-size:12.5px">${fm <= abertaSel ? `Fecha ${dt(fechamentoData(card, fm))} · ${card.descontoSalario ? 'descontada do salário em' : 'vence'} ${dt(vencData(card, fm))}` : `${card.descontoSalario ? 'Descontada do salário em' : 'Vence'} ${dt(vencData(card, fm))}`}. Lançado ${fmt(totR)}${totP > 0.004 ? ` + previsto ${fmt(totP)}` : ''}.${(() => { const fc = E.faturaCaixa; const pago = fc.paidFor[card.id + '|' + fm] || 0; return pago ? ` Pago ${fmt(pago)} · falta ${fmt(fc.restante(card.id, fm))}.` : ''; })()}</p>`}
+        ${card.tipo === 'beneficio' ? '' : `<p class="muted" style="margin:-6px 0 10px;font-size:12.5px">Compras de ${cicloTxt(card, fm)} · ${fm <= abertaSel ? `fecha ${dt(fechamentoData(card, fm))} · ${card.descontoSalario ? 'descontada do salário em' : 'vence'} ${dt(vencData(card, fm))}` : `${card.descontoSalario ? 'descontada do salário em' : 'vence'} ${dt(vencData(card, fm))}`}. Lançado ${fmt(totR)}${totP > 0.004 ? ` + previsto ${fmt(totP)}` : ''}.${(() => { const fc = E.faturaCaixa; const pago = fc.paidFor[card.id + '|' + fm] || 0; return pago ? ` Pago ${fmt(pago)} · falta ${fmt(fc.restante(card.id, fm))}.` : ''; })()}</p>`}
         ${card.tipo === 'beneficio' ? '' : conferenciaFatura(card, fm, itens)}
         ${itens.length ? `<div class="rows">${itens.map(it => `<div class="row"><div class="t"><b>${esc(it.descricao)}${it.parcela ? ` <span class="chip">${it.parcela.n}/${it.parcela.total}</span>` : ''}</b><small>${it.data ? dt(it.data) + ' · ' : ''}${it.fornecedor ? fornTag(it.fornecedor) + ' · ' : ''}${esc(catNome(it.categoria))}${it.impulso ? ' · <span class="warn">impulso</span>' : ''}${it.status === 'previsto' ? ' · <span class="warn">previsto</span>' : ''}${it.virtual ? ' · recorrente' : ''}${it.consumido ? ` · ${fmt(it.consumido)} já abatido por lançamento real` : ''}${(() => { const cc = it.status === 'realizado' && it.categoria === 'mercado' ? compraDoLanc(it.id) : null; return cc ? ` · <a href="#" data-act="nav" data-v="compras">nota com ${Array.isArray(cc[1].itens) ? cc[1].itens.length : ''} itens</a>` : ''; })()}</small></div><span class="num ${it.status === 'previsto' ? 'muted' : ''}">${fmt(it.valor)}</span><button class="btn ghost sm" data-act="edit" data-id="${esc(it.id)}">Editar</button></div>`).join('')}</div>`
           : `<p class="muted">Nenhum ${card.tipo === 'beneficio' ? 'gasto neste mês' : 'item nesta fatura'}.</p>`}
@@ -3139,6 +3143,9 @@ function feriados(y) { const iso = d => `${d.getFullYear()}-${pad(d.getMonth() +
   return new Set(['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'].map(x => `${y}-${x}`).concat([iso(sx), iso(cc)])); }
 function quintoDiaUtil(ym) { const [y, m] = ym.split('-').map(Number); const fer = feriados(y); let n = 0;
   for (let d = 1; d <= 31; d++) { const dt = new Date(y, m - 1, d, 12); if (dt.getMonth() !== m - 1) break; const iso = `${ym}-${pad(d)}`; if (dt.getDay() === 0 || fer.has(iso)) continue; if (++n === 5) return iso; } return `${ym}-07`; }
+// período de compras que entra na fatura F: do fechamento da fatura anterior até a véspera do fechamento desta
+function cicloFatura(card, F) { const fim = new Date(fechamentoData(card, F) + 'T12:00:00'); fim.setDate(fim.getDate() - 1); return {ini: fechamentoData(card, ymAdd(F, -1)), fim: `${fim.getFullYear()}-${pad(fim.getMonth() + 1)}-${pad(fim.getDate())}`}; }
+function cicloTxt(card, F) { const c = cicloFatura(card, F); return `${c.ini.slice(8)}/${c.ini.slice(5, 7)} a ${c.fim.slice(8)}/${c.fim.slice(5, 7)}`; }
 function vencData(card, F) { return card.descontoSalario ? quintoDiaUtil(F) : `${F}-${pad(Math.min(card.vencimento || 10, 28))}`; }
 function fatDoPagamento(card, p) { if (p.fatura) return p.fatura; const [y, mo, d] = p.data.split('-').map(Number); let F = `${y}-${pad(mo)}`; if (!card.descontoSalario && d > (card.vencimento || 10)) F = ymAdd(F, 1); return F; }
 // Limite: tudo que já foi cobrado e ainda não foi pago (fatura fechada em aberto + fatura aberta + parcelas futuras).
