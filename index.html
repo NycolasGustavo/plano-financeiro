@@ -718,6 +718,28 @@ button.db-kpi{cursor:pointer}button.db-kpi:hover{border-color:var(--accent)}
 .db-det > summary{cursor:pointer;font-weight:600;padding:12px 0}
 @media (max-width:1100px){.db-g2,.db-g3{grid-template-columns:minmax(0,1fr)}.db-g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:820px){.db-g4,.ag{grid-template-columns:minmax(0,1fr)}.ag{gap:16px}.ag-cal{gap:3px}.ag-cal button{min-height:48px}.ag-cal em{font-size:11px;letter-spacing:-.03em}.ind > small{min-height:0}.db-card{padding:16px 14px}}
+.cal-ctl{display:flex;gap:8px;flex-wrap:wrap}.cal-b{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.cal-nav{display:flex;align-items:center;gap:8px;font-size:15px}.cal-leg{display:flex;gap:14px;font-size:12.5px;color:var(--muted)}.cal-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--ctx)}.cal-leg i.en{background:var(--pos)}.cal-leg i.ok{background:none;border:1.5px solid var(--ctx)}
+.cal-m{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--line);gap:1px}
+.cal-w{background:var(--surface);text-align:center;font-size:12px;color:var(--muted);padding:7px 0}
+.cal-c{background:var(--surface);min-height:116px;padding:6px;display:flex;flex-direction:column;gap:3px;min-width:0;cursor:pointer}.cal-c.fds,.cal-c.vz{background:color-mix(in srgb,var(--sunken) 45%,var(--surface))}.cal-c.vz{cursor:default}.cal-c:not(.vz):hover{background:var(--sunken)}
+.cal-c.sel{box-shadow:inset 0 0 0 2px var(--accent)}.cal-c.neg-d{box-shadow:inset 0 3px 0 var(--neg)}.cal-c.neg-d.sel{box-shadow:inset 0 0 0 2px var(--accent),inset 0 5px 0 var(--neg)}
+.cal-n{display:flex;justify-content:space-between;align-items:center;gap:4px;min-height:24px}.cal-n button{border:0;background:none;font:inherit;font-size:13px;font-weight:600;color:inherit;min-width:24px;height:24px;border-radius:12px;padding:0;cursor:pointer}.cal-n small{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}.neg-d .cal-n small{color:var(--neg);font-weight:600}
+.cal-c.p .cal-n button{color:var(--muted);font-weight:500}.cal-c.h .cal-n button,.cal-d.h header b{background:var(--accent);color:var(--on-accent)}
+.cal-i{display:flex;align-items:center;gap:6px;border-radius:6px;background:var(--sunken);border-left:3px solid var(--ctx);min-width:0}.cal-i.en{border-left-color:var(--pos);background:var(--pos-soft)}.cal-i.ok{background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.cal-i[draggable]{cursor:grab}.cal-i.arr{opacity:.4}.alvo{outline:2px dashed var(--accent);outline-offset:-3px}
+.cal-i > button:first-child{flex:1;min-width:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:inherit;padding:6px 8px;font-size:13px;display:grid;gap:1px}.cal-i > button:first-child:not(:disabled){cursor:pointer}.cal-i span{overflow-wrap:anywhere}.cal-i b{font-weight:600}.cal-i.en b{color:var(--pos)}.cal-i small{font-size:12px;color:var(--muted)}.cal-i small i{font-style:normal}.cal-i > .check{flex:none;margin-right:6px}
+.cal-i.curto > button:first-child{display:flex;justify-content:space-between;gap:4px;padding:2px 5px;font-size:12px;line-height:1.4}.cal-i.curto span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cal-i.curto b{white-space:nowrap}
+.cal-mais{border:0;background:none;font:inherit;font-size:12px;color:var(--muted);text-align:left;padding:0 5px;cursor:pointer}.cal-mais:hover{text-decoration:underline}
+.cal-det{grid-column:1/-1;background:var(--surface);padding:14px 16px;display:grid;gap:8px;border-top:2px solid var(--accent)}.cal-det p{margin:0;font-size:13.5px}.cal-dh{display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap;font-size:14.5px}.cal-dh .muted{font-size:13px}.cal-dh .cal-novo{margin-left:auto}
+.cal-dl{display:flex;gap:10px;align-items:center}.cal-dl .cal-i{flex:1}.cal-dl .cal-i > button:first-child{grid-template-columns:minmax(0,1fr) auto;column-gap:12px}.cal-dl .dia-date{flex:none;width:auto}
+.cal-novo{border:0;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:4px 0}
+.cal-s{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}.cal-d{border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:340px;min-width:0}.cal-d.h{border-color:var(--accent)}.cal-d.neg-d{border-top:3px solid var(--neg)}
+.cal-d header{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-size:13px;color:var(--muted)}.cal-d header b{font-size:16px;color:var(--ink);min-width:28px;height:28px;border-radius:14px;display:grid;place-items:center}.cal-d.h header b{color:var(--on-accent)}.cal-d.p header b{color:var(--muted)}
+.cal-l{flex:1;padding:0 6px;display:flex;flex-direction:column;gap:6px}.cal-l p{margin:0 4px;font-size:13px}.cal-d footer{padding:8px 10px;font-size:12.5px;color:var(--muted);display:grid;gap:2px;justify-items:start}.cal-d footer b{color:var(--ink);font-weight:600}.cal-d.neg-d footer b{color:var(--neg)}
+@media (min-width:1101px){.cal-d .cal-i{position:relative}.cal-d .cal-i > button:first-child{padding-right:6px;hyphens:auto}.cal-d .cal-i > .check{position:absolute;right:5px;bottom:5px;margin:0;width:20px;height:20px}}
+@media (max-width:1100px){.cal-s{grid-template-columns:minmax(0,1fr)}.cal-d{min-height:0}.cal-d header{justify-content:flex-end;gap:8px;flex-direction:row-reverse}.cal-d.livre{display:grid;grid-template-columns:auto 1fr auto;align-items:center}.cal-d.livre footer{gap:14px}.cal-d.livre footer span{display:none}.cal-d footer{display:flex;justify-content:space-between;align-items:center}.cal-l .cal-i > button:first-child{grid-template-columns:minmax(0,1fr) auto;column-gap:12px}}
+@media (max-width:820px){.cal-c{min-height:58px;padding:3px 1px;align-items:center;gap:1px}.cal-n{justify-content:center}.cal-n small{display:none}.cal-c em{font-style:normal;font-size:11.5px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.cal-c.p em{font-weight:500;opacity:.75}.cal-det{padding:12px 10px}.cal-dl{flex-direction:column;align-items:stretch;gap:4px}.cal-dl .dia-date{align-self:flex-start}.cal-ctl .seg{flex:1}}
 </style>
 
 <div class="app" id="app">
@@ -766,6 +788,7 @@ const ICON = {
   inicio:'<path d="M3 9.5 10 3.5l7 6V17h-4.5v-4.5h-5V17H3z"/>',
   mais:'<circle cx="4.5" cy="10" r="1.3"/><circle cx="10" cy="10" r="1.3"/><circle cx="15.5" cy="10" r="1.3"/>',
   painel:'<path d="M3 3h6v8H3zM11 3h6v5h-6zM11 10h6v7h-6zM3 13h6v4H3z"/>',
+  calendario:'<rect x="3" y="4.5" width="14" height="12.5" rx="2.5"/><path d="M3 8.5h14M7 2.8v3M13 2.8v3M7 12h.01M10 12h.01M13 12h.01"/>',
   lanc:'<path d="M4 5h12M4 10h12M4 15h8"/>',
   orcamento:'<path d="M4 16V9M8 16V5M12 16v-6M16 16V7"/><path d="M3 16.5h14"/>',
   controles:'<circle cx="7" cy="6" r="2"/><circle cx="13" cy="14" r="2"/><path d="M3 6h2M9 6h8M3 14h8M15 14h2"/>',
@@ -783,7 +806,7 @@ const svgI = k => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" st
 const CHECK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>';
 
 /* ============ estado ============ */
-const S = { lancModo: (() => { try { return localStorage.getItem('pf.lancModo') || 'grupos'; } catch (_) { return 'grupos'; } })(), lancFech: (() => { try { return JSON.parse(localStorage.getItem('pf.lancFech') || '{}'); } catch (_) { return {}; } })(), fpModo: (() => { try { return localStorage.getItem('pf.fpModo') || 'saldo'; } catch (_) { return 'saldo'; } })(),
+const S = { lancModo: (() => { try { return localStorage.getItem('pf.lancModo') || 'grupos'; } catch (_) { return 'grupos'; } })(), lancFech: (() => { try { return JSON.parse(localStorage.getItem('pf.lancFech') || '{}'); } catch (_) { return {}; } })(), calModo: (() => { try { return localStorage.getItem('pf.calModo') || 'mes'; } catch (_) { return 'mes'; } })(), fpModo: (() => { try { return localStorage.getItem('pf.fpModo') || 'saldo'; } catch (_) { return 'saldo'; } })(),
   db: null, downloads: null, config: null, configLoaded: false,
   lancByYear: {}, lanc: new Map(), recs: new Map(), divs: new Map(), planos: new Map(), ctrl: {}, pagamentos: new Map(), compraItens: new Map(), compraListas: new Map(), compras: new Map(), cxs: new Map(), fotos: new Map(), carregou: new Set(), nAnos: 0,
   view: 'inicio', imps: new Map(), pgContas: new Map(), pgCfg: {}, mes: HOJE_YM, maisOpen: false, inAbOpen: false, tit: 'nycolas',
@@ -1330,8 +1353,8 @@ document.addEventListener('toggle', e => { if (e.target.classList?.contains('db-
 document.addEventListener('focusout', () => { setTimeout(() => { if (S._renderPend && !cpEditando()) { S._renderPend = false; render(); } }, 400); });
 
 /* ============ render: moldura ============ */
-const VIEWS = [['inicio','Início'],['banco','Conferir banco'],['painel','Dashboard'],['lanc','Lançamentos'],['orcamento','Previsto x realizado'],['fluxo','Fluxo mensal'],['cartoes','Cartões'],['controles','Controles'],['compras','Compras do mês'],['fornecedores','Fornecedores'],['recs','Recorrências'],['caixinhas','Investimentos'],['dividas','Dívidas'],['importar','Importar extrato'],['openfinance','Open Finance'],['ajustes','Ajustes'],['conquistas','Conquistas']];
-const NAV_GRUPOS = [['Dia a dia', ['inicio', 'lanc', 'banco']], ['Planejamento', ['painel', 'fluxo', 'orcamento', 'recs']], ['Patrimônio', ['cartoes', 'caixinhas', 'dividas']], ['Rotinas', ['controles', 'compras', 'fornecedores', 'importar', 'openfinance', 'ajustes']]];
+const VIEWS = [['inicio','Início'],['banco','Conferir banco'],['painel','Dashboard'],['lanc','Lançamentos'],['calendario','Calendário'],['orcamento','Previsto x realizado'],['fluxo','Fluxo mensal'],['cartoes','Cartões'],['controles','Controles'],['compras','Compras do mês'],['fornecedores','Fornecedores'],['recs','Recorrências'],['caixinhas','Investimentos'],['dividas','Dívidas'],['importar','Importar extrato'],['openfinance','Open Finance'],['ajustes','Ajustes'],['conquistas','Conquistas']];
+const NAV_GRUPOS = [['Dia a dia', ['inicio', 'lanc', 'calendario', 'banco']], ['Planejamento', ['painel', 'fluxo', 'orcamento', 'recs']], ['Patrimônio', ['cartoes', 'caixinhas', 'dividas']], ['Rotinas', ['controles', 'compras', 'fornecedores', 'importar', 'openfinance', 'ajustes']]];
 const vNome = k => VIEWS.find(v => v[0] === k)?.[1] || k;
 const navBtn = k => `<button class="nav-btn" data-act="nav" data-v="${k}" ${S.view === k ? 'aria-current="page"' : ''}>${svgI(k)}${vNome(k)}</button>`;
 function renderRail() {
@@ -1358,7 +1381,7 @@ function render() {
   renderRail(); renderBar(); renderTabbar();
   $('#fab').hidden = !S.db || S.readOnly;
   const v = $('#view');
-  const fn = {conquistas: vConquistas, inicio: vInicio, banco: vBanco, openfinance: vOpenFinance, painel: vPainel, lanc: vLanc, orcamento: vOrcamento, controles: vControles, compras: vCompras, fluxo: vFluxo, cartoes: vCartoes, fornecedores: vFornecedores, recs: vRecs, dividas: vDividas, caixinhas: vCaixinhas, importar: vImportar, ajustes: vAjustes}[S.view] || vPainel;
+  const fn = {conquistas: vConquistas, inicio: vInicio, banco: vBanco, openfinance: vOpenFinance, painel: vPainel, lanc: vLanc, calendario: vCalendario, orcamento: vOrcamento, controles: vControles, compras: vCompras, fluxo: vFluxo, cartoes: vCartoes, fornecedores: vFornecedores, recs: vRecs, dividas: vDividas, caixinhas: vCaixinhas, importar: vImportar, ajustes: vAjustes}[S.view] || vPainel;
   v.innerHTML = fn();
   if (S.view === 'importar') bindDrop();
   fotoMensal();
@@ -1766,7 +1789,7 @@ function metasReservaHTML(cxs, tit) {
   document.addEventListener('pointermove', e => { const el = e.target.closest?.('.ch [data-tip]'); if (el) show(el, e); else if (cur && e.pointerType === 'mouse') hide(); });
   document.addEventListener('pointerdown', e => { const el = e.target.closest?.('.ch [data-tip]'); if (el) show(el, e); else hide(); });
   window.addEventListener('scroll', hide, {passive: true});
-  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (['inicio', 'painel'].includes(S.view) && window.innerWidth !== S._w) { S._w = window.innerWidth; render(); } }, 200); });
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (['inicio', 'painel', 'calendario'].includes(S.view) && window.innerWidth !== S._w) { S._w = window.innerWidth; render(); } }, 200); });
 })();
 
 /* ============ início: acompanhamento rápido (celular primeiro) ============ */
@@ -1962,7 +1985,7 @@ function vInicio() {
     ${(() => { const F = fluxoDiario(ym, tit); if (!F || F.min >= -0.004) return ''; return `<div class="in-alert neg" style="display:flex;flex-direction:column;gap:4px"><b>A conta fica negativa entre ${dm(F.negDe)} e ${dm(F.negAte)}</b><span class="muted" style="font-size:13px">Menor saldo ${fmt(F.min)} em ${dm(F.minD)}. Veja o dia a dia em Fluxo de caixa.</span><span><button class="btn sm" data-act="nav" data-v="fluxo">Ver dia a dia</button></span></div>`; })()}
     ${fpHTML(tit, true)}
     ${destinoHTML(ym, tit)}
-    <section class="in-sec"><div class="in-sec-h"><h2>Próximos 15 dias</h2><button class="btn ghost sm" data-act="inicioMes" data-m="${ym}">Ver o mês</button></div>
+    <section class="in-sec"><div class="in-sec-h"><h2>Próximos 15 dias</h2><button class="btn ghost sm" data-act="nav" data-v="calendario">Ver calendário</button></div>
       <div class="in-list">${proximos.length ? proximos.slice(0, 12).map(linhaAcao).join('') + (proximos.length > 12 ? `<div class="in-empty"><button class="btn ghost sm" data-act="nav" data-v="lanc">Ver mais ${proximos.length - 12}</button></div>` : '') : '<div class="in-empty">Nada a pagar ou receber nos próximos 15 dias.</div>'}</div></section>
     ${abertos.length ? `<section class="in-sec"><details class="in-ab" ${S.inAbOpen ? 'open' : ''}><summary><span><b>Ainda em aberto em ${mesN}</b><small>${abertos.length} ${abertos.length > 1 ? 'itens com data já passada, sem confirmação' : 'item com data já passada, sem confirmação'} · ${fmtS(totAb)}</small></span><span class="chev" aria-hidden="true"></span></summary>
       <p class="muted" style="font-size:12.5px;margin:0 2px 8px">Já pagou ou recebeu? Marque como feito. Se ainda vai acontecer, abra e ajuste a data. Esses valores continuam contando na projeção do mês.</p>
@@ -2205,9 +2228,9 @@ function mudouHTML(ym, tit) {
 // dias de um mês já fechado, só com o que passou pela conta
 function agendaPassada(ym, tit) {
   const n = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate(), ids = idsDe(tit), cards = engine().faturaCaixa.cardIds, ev = [];
-  for (const it of itensMes(ym, tit)) if (it.status !== 'pulado' && it.meio !== 'caixinha' && !(cards.has(it.meio) && ym >= caixaDesde()) && it.valor > 0.004) ev.push({d: it.data?.startsWith(ym) ? it.data : ym + '-01', v: it.tipo === 'entrada' ? it.valor : -it.valor, n: it.descricao, id: it.id, real: true});
+  for (const it of itensMes(ym, tit)) if (it.status !== 'pulado' && it.meio !== 'caixinha' && !(cards.has(it.meio) && ym >= caixaDesde()) && it.valor > 0.004) ev.push({d: it.data?.startsWith(ym) ? it.data : ym + '-01', v: it.tipo === 'entrada' ? it.valor : -it.valor, n: it.descricao, id: it.id, real: it.status === 'realizado', t: it.titular});
   if (ym >= caixaDesde()) for (const p of S.pagamentos.values()) { const c = cardById(p.cartao); if (c && ids.includes(c.titular) && p.data?.startsWith(ym)) ev.push({d: p.data, v: -(Number(p.valor) || 0), n: `Fatura ${c.nome}`, real: true}); }
-  return {dias: Array.from({length: n}, (_, i) => { const d = `${ym}-${pad(i + 1)}`; return {d, itens: ev.filter(e => e.d === d), saldo: null, passado: true}; })};
+  return {dias: Array.from({length: n}, (_, i) => { const d = `${ym}-${pad(i + 1)}`; return {d, itens: ev.filter(e => e.d === d), saldo: null, passado: d < HOJE}; })};
 }
 function agendaHTML(ym, tit) {
   const F = fluxoDiario(ym, tit) || agendaPassada(ym, tit), pas = ym < HOJE_YM, cur = ym === HOJE_YM, cm = idsDe(tit).reduce((a, t) => a + (Number((C().caixaMinimo || {})[t]?.valor) || 0), 0);
@@ -2222,8 +2245,73 @@ function agendaHTML(ym, tit) {
     ${prox.length && !pas ? `<h3 style="margin-top:14px">Próximos</h3>${prox.map(e => linha(e, true)).join('')}` : ''}</div>`;
   const tit_ = pas ? `Em ${mesDe(ym)}, saíram ${fmt(pg)} e entraram ${fmt(rc)}` : pg + rc < 0.005 ? `Nada mais a pagar ou receber em ${mesDe(ym)}` : `${cur ? 'Até o fim do mês' : `Em ${mesDe(ym)}`}, ${pg > 0.004 ? `faltam pagar ${fmt(pg)}` : 'não falta pagar nada'} e ${rc > 0.004 ? `receber ${fmt(rc)}` : 'nada a receber'}`;
   return dbCard('Agenda de pagamentos e recebimentos', tit_, `Toque em um dia para ver o que entra e sai.${cur ? ' Dias passados ficam apagados; o contorno marca hoje.' : ''}${F.dias.some(d => !d.passado && d.saldo < -0.004) ? ' Borda vermelha: a conta termina o dia negativa.' : ''} Compras no cartão entram no vencimento da fatura.`, `<div class="ag">${cal}${lado}</div>`,
-    `<div style="display:flex;gap:6px;flex-wrap:wrap">${nConf && ym <= HOJE_YM ? `<button class="btn ghost sm" data-act="confirmAll" ${S.readOnly ? 'disabled' : ''}>Confirmar todos</button>` : ''}<button class="btn ghost sm" data-act="nav" data-v="lanc">Lançamentos</button></div>`);
+    `<div style="display:flex;gap:6px;flex-wrap:wrap">${nConf && ym <= HOJE_YM ? `<button class="btn ghost sm" data-act="confirmAll" ${S.readOnly ? 'disabled' : ''}>Confirmar todos</button>` : ''}<button class="btn ghost sm" data-act="nav" data-v="calendario">Abrir calendário</button></div>`);
 }
+// ---- calendário: mês e semana ----
+const DIAS_SEM = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+const calWd = iso => (new Date(iso + 'T12:00:00').getDay() + 6) % 7;
+const calAncora = () => S.diaSel?.startsWith(S.mes) ? S.diaSel : S.mes === HOJE_YM ? HOJE : S.mes + '-01';
+const calAuto = e => /^vcm:/.test(e.id || '');
+const calDias = (ym, tit) => (fluxoDiario(ym, tit) || agendaPassada(ym, tit)).dias;
+function calTitulo(dias, quando, passado) {
+  const es = dias.flatMap(d => d.itens).filter(e => !calAuto(e)), soma = (f, s) => round2(es.filter(f).reduce((a, e) => a + Math.max(0, s * e.v), 0));
+  const ab = es.filter(e => !e.real), pg = soma(e => !e.real, -1), rc = soma(e => !e.real, 1), sf = soma(e => e.real, -1), en = soma(e => e.real, 1);
+  if (!es.length) return `${quando}, não há pagamentos nem recebimentos`;
+  if (passado || !ab.length) return `${quando}, ${sf > 0.004 ? `saíram ${fmt(sf)}` : 'nada saiu'} e ${en > 0.004 ? `entraram ${fmt(en)}` : 'nada entrou'}${ab.length ? `; ${ab.length} ${ab.length > 1 ? 'itens seguem' : 'item segue'} em aberto` : ''}`;
+  return `${quando}, ${pg > 0.004 ? `faltam pagar ${fmt(pg)}` : 'não falta pagar nada'} e ${rc > 0.004 ? `receber ${fmt(rc)}` : 'nada a receber'}`;
+}
+function calItem(e, dia, curto) {
+  const auto = calAuto(e), ed = e.id && !auto, mv = e.move && !S.readOnly, mk = ed && !e.real && !S.readOnly, dono = S.tit === 'casal' && e.t ? titNome(e.t) : '';
+  const est = e.real ? 'feito' : e.atrasado ? 'data já passou' : '';
+  const corpo = curto ? `<span>${esc(e.n)}</span><b class="num">${e.v > 0 ? '+' : '−'}${fmtK(Math.abs(e.v))}</b>` : `<span>${esc(e.n)}</span><b class="num">${sinal(e.v)}</b>${dono || est ? `<small>${[esc(dono), est ? `<i class="${e.atrasado ? 'warn' : ''}">${est}</i>` : ''].filter(Boolean).join(' · ')}</small>` : ''}`;
+  const rot = `${e.n}, ${sinal(e.v)}${est ? ', ' + est : ''}`;
+  return `<div class="cal-i ${e.v > 0 ? 'en' : ''} ${e.real ? 'ok' : ''} ${curto ? 'curto' : ''}" ${mv ? `draggable="true" data-arr="${esc(e.id)}" data-de="${dia}"` : ''}><button type="button" ${ed ? `data-act="edit" data-id="${esc(e.id)}"` : curto ? `data-act="calDia" data-d="${dia}"` : 'disabled'} title="${esc(rot)}" aria-label="${esc(rot)}">${corpo}</button>${mk && !curto ? `<button type="button" class="check" data-act="toggle" data-id="${esc(e.id)}" title="Marcar como feito" aria-label="Marcar ${esc(e.n)} como feito"></button>` : ''}</div>`;
+}
+const calNovoBtn = d => S.db && !S.readOnly ? `<button type="button" class="cal-novo" data-act="calNovo" data-d="${d}" aria-label="Novo lançamento no dia ${dm(d)}">+ Lançar</button>` : '';
+const calNeg = d => d.d >= HOJE && d.saldo != null && d.saldo < -0.004;
+function calDetalhe(D) {
+  const l = e => `<div class="cal-dl">${calItem(e, D.d)}${e.move && !S.readOnly ? `<input type="date" class="input dia-date" data-movdia="${esc(e.id)}" value="${D.d}" min="${D.d.slice(0, 7)}-01" max="${D.d.slice(0, 7)}-${pad(new Date(Number(D.d.slice(0, 4)), Number(D.d.slice(5, 7)), 0).getDate())}" aria-label="Mudar a data de ${esc(e.n)}">` : ''}</div>`;
+  return `<div class="cal-det"><div class="cal-dh"><b>${DIAS_SEM[calWd(D.d)]}, ${Number(D.d.slice(8))} de ${mesDe(D.d.slice(0, 7))}${D.d === HOJE ? ' (hoje)' : ''}</b>${D.saldo != null ? `<span class="muted">saldo no fim do dia <b class="num ${D.saldo < -0.004 ? 'neg' : ''}">${fmt(D.saldo)}</b></span>` : ''}${calNovoBtn(D.d)}</div>${D.itens.length ? D.itens.map(l).join('') : '<p class="muted">Nada a pagar ou receber neste dia.</p>'}</div>`;
+}
+function calMes(ym, dias, passa) {
+  const off = calWd(ym + '-01'), mob = window.innerWidth <= 820, abre = S.calAb === undefined ? (mob ? calAncora() : null) : S.calAb;
+  const cel = d => { const its = d.itens.filter(passa), max = its.length > 3 ? 2 : 3, v = round2(its.reduce((a, e) => a + e.v, 0)), n = Number(d.d.slice(8));
+    return `<div class="cal-c ${d.d < HOJE ? 'p' : ''} ${d.d === HOJE ? 'h' : ''} ${calNeg(d) ? 'neg-d' : ''} ${calWd(d.d) > 4 ? 'fds' : ''} ${abre === d.d ? 'sel' : ''}" data-act="calDia" data-d="${d.d}" data-solta="${d.d}"><div class="cal-n"><button type="button" data-act="calDia" data-d="${d.d}" aria-expanded="${abre === d.d}" aria-label="Dia ${n}${d.d === HOJE ? ', hoje' : ''}, ${its.length ? `${its.length} ${its.length > 1 ? 'itens' : 'item'}, ${sinal(v)}` : 'sem movimento'}${calNeg(d) ? ', conta negativa' : ''}">${n}</button>${d.saldo != null && its.length ? `<small title="Saldo no fim do dia">${fmtK(d.saldo)}</small>` : ''}</div>${mob ? (its.length ? `<em class="${v > 0 ? 'pos' : ''}">${v > 0 ? '+' : v < 0 ? '−' : ''}${fmtK(Math.abs(v))}</em>` : '') : its.slice(0, max).map(e => calItem(e, d.d, true)).join('') + (its.length > max ? `<button type="button" class="cal-mais" data-act="calDia" data-d="${d.d}">mais ${its.length - max}</button>` : '')}</div>`; };
+  const cs = [...Array(off).fill(null), ...dias]; while (cs.length % 7) cs.push(null);
+  let h = DIAS_SEM.map(d => `<span class="cal-w">${d}</span>`).join('');
+  for (let i = 0; i < cs.length; i += 7) { const sem = cs.slice(i, i + 7); h += sem.map(d => d ? cel(d) : '<div class="cal-c vz"></div>').join(''); const D = sem.find(d => d && d.d === abre); if (D) h += calDetalhe({...D, itens: D.itens.filter(passa)}); }
+  return `<div class="cal-m">${h}</div>`;
+}
+function calSemana(dias, passa) {
+  return `<div class="cal-s">${dias.map(d => { const its = d.itens.filter(passa);
+    return `<section class="cal-d ${d.d < HOJE ? 'p' : ''} ${d.d === HOJE ? 'h' : ''} ${calNeg(d) ? 'neg-d' : ''} ${its.length ? '' : 'livre'}" data-solta="${d.d}" aria-label="${DIAS_SEM[calWd(d.d)]}, dia ${dm(d.d)}"><header><span>${DIAS_SEM[calWd(d.d)]}</span><b>${Number(d.d.slice(8))}</b></header><div class="cal-l">${its.map(e => calItem(e, d.d)).join('') || '<p class="muted">Livre</p>'}</div><footer>${calNovoBtn(d.d)}${d.saldo != null ? `<span>saldo <b class="num">${fmt(d.saldo)}</b></span>` : ''}</footer></section>`; }).join('')}</div>`;
+}
+function vCalendario() {
+  const tit = S.tit, sem = S.calModo === 'semana', f = S.calFiltro || '', passa = e => !f || (f === 'pagar' ? e.v < 0 : e.v > 0);
+  const seg = (act, v, atual, n) => `<button data-act="${act}" data-v="${v}" aria-pressed="${atual === v}">${n}</button>`;
+  let dias, titulo, nav = '';
+  if (sem) {
+    const a = calAncora(), i0 = addDiasISO(a, -calWd(a)), isos = Array.from({length: 7}, (_, i) => addDiasISO(i0, i)), por = {};
+    for (const m of new Set(isos.map(d => d.slice(0, 7)))) for (const d of calDias(m, tit)) por[d.d] = d;
+    dias = isos.map(d => por[d]); const z = isos[6], esta = i0 <= HOJE && HOJE <= z;
+    const faixa = i0.slice(0, 7) === z.slice(0, 7) ? `${Number(i0.slice(8))} a ${Number(z.slice(8))} de ${mesDe(z.slice(0, 7))}` : `${Number(i0.slice(8))} de ${mesDe(i0.slice(0, 7))} a ${Number(z.slice(8))} de ${mesDe(z.slice(0, 7))}`;
+    titulo = calTitulo(dias, esta ? 'Nesta semana' : `De ${faixa}`, z < HOJE);
+    nav = `<div class="cal-nav"><button class="icon-btn" data-act="calSem" data-n="-7" aria-label="Semana anterior">‹</button><b>${faixa}</b><button class="icon-btn" data-act="calSem" data-n="7" aria-label="Próxima semana">›</button>${esta ? '' : '<button class="btn ghost sm" data-act="calSem" data-n="0">Esta semana</button>'}</div>`;
+  } else { dias = calDias(S.mes, tit); titulo = calTitulo(dias, `Em ${mesDe(S.mes)}`, S.mes < HOJE_YM); }
+  const neg = dias.filter(calNeg), mov = !S.readOnly && window.innerWidth > 820 && dias.some(d => d.itens.some(e => e.move));
+  const sub = `${neg.length ? `<b class="neg">A conta termina negativa ${neg.length > 1 ? `em ${neg.length} dias, a partir de ${dm(neg[0].d)}` : `em ${dm(neg[0].d)}`}.</b> ` : ''}${mov ? 'Arraste um item previsto para outro dia do mesmo mês para mudar a data. ' : ''}Compras no cartão entram no vencimento da fatura.`;
+  return dbCard('Calendário de pagamentos e recebimentos', titulo, sub,
+    `<div class="cal-b">${nav}<div class="cal-leg"><span><i class="en"></i>a receber</span><span><i></i>a pagar</span><span><i class="ok"></i>já feito</span></div></div>${sem ? calSemana(dias, passa) : calMes(S.mes, dias, passa)}`,
+    `<div class="cal-ctl"><div class="seg sm" role="group" aria-label="Mostrar">${seg('calFiltro', '', f, 'Tudo')}${seg('calFiltro', 'pagar', f, 'Pagar')}${seg('calFiltro', 'receber', f, 'Receber')}</div><div class="seg sm" role="group" aria-label="Visão">${seg('calModo', 'mes', S.calModo, 'Mês')}${seg('calModo', 'semana', S.calModo, 'Semana')}</div></div>`, 'cal');
+}
+function calIrSemana(n) { const d = n ? addDiasISO(calAncora(), n) : HOJE; S.diaSel = d; S.mes = d.slice(0, 7); S.fatMes = null; S.cache = null; render(); }
+// arrastar para remarcar: só itens previstos, dentro do mesmo mês
+let calArr = null;
+const calPode = d => calArr && d && d !== calArr.de && d.slice(0, 7) === calArr.de.slice(0, 7) && d >= HOJE;
+document.addEventListener('dragstart', e => { const x = e.target.closest?.('[data-arr]'); if (!x) return; calArr = {id: x.dataset.arr, de: x.dataset.de}; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); x.classList.add('arr'); });
+document.addEventListener('dragover', e => { const x = e.target.closest?.('[data-solta]'); document.querySelectorAll('.alvo').forEach(a => a !== x && a.classList.remove('alvo')); if (x && calPode(x.dataset.solta)) { e.preventDefault(); x.classList.add('alvo'); } });
+document.addEventListener('drop', async e => { const x = e.target.closest?.('[data-solta]'); if (!x || !calPode(x.dataset.solta)) return; e.preventDefault(); const {id} = calArr; calArr = null; await moverItem(id, x.dataset.solta); render(); });
+document.addEventListener('dragend', () => { calArr = null; document.querySelectorAll('.alvo,.arr').forEach(a => a.classList.remove('alvo', 'arr')); });
 function indicadoresHTML(ym, tit) {
   const ms = seisMeses(ym), labels = ms.map(mesCurto), I = ms.map(m => indMes(m, tit)), W = dbW(4), i0 = I[5], prev = ms.map(m => m >= HOJE_YM);
   const cxs = cxsDe(tit), iniCx = cxs.map(x => (x.c.saldoInicialData || '').slice(0, 7)).filter(Boolean).sort()[0];
@@ -2492,7 +2580,7 @@ function fluxoDiario(ym, tit) {
     const real = cur && it.status === 'realizado'; let d = noMes(it.data);
     if (!real && d < ini) d = ini;
     if (real && d > HOJE) d = HOJE;
-    ev.push({d, v: it.tipo === 'entrada' ? v : -v, n: it.descricao, id: it.id, real, cat: it.categoria, move: !real && !/^v[dc]m?:|^vcm:|^vd:/.test(it.id) && !it.distrib, atrasado: !real && it.data && it.data < ini});
+    ev.push({d, v: it.tipo === 'entrada' ? v : -v, n: it.descricao, id: it.id, real, cat: it.categoria, t: it.titular, move: !real && !/^v[dc]m?:|^vcm:|^vd:/.test(it.id) && !it.distrib, atrasado: !real && it.data && it.data < ini});
   }
   if (cur) for (const p of S.pagamentos.values()) { const c = cardById(p.cartao); if (!c || !ids.includes(c.titular) || !p.data?.startsWith(ym) || p.data > HOJE) continue; ev.push({d: p.data, v: -(Number(p.valor) || 0), n: `Fatura ${c.nome} (paga)`, real: true}); }
   for (const f of P.faturas) if (f.falta > 0.004) { let d = vencData(f.card, ym); if (d > fimM) d = fimM; if (d < ini) d = ini; ev.push({d, v: -f.falta, n: `Fatura ${f.card.nome}`, card: f.card.id}); }
@@ -3728,7 +3816,7 @@ function catDoFornecedor(nome, tipo) { if (!nome) return null; const c = {}; for
 function fornecedores() { const m = new Map(); for (const l of S.lanc.values()) if (l.fornecedor && !isFora(l.categoria)) m.set(l.fornecedor, l); return m; }
 function openLanc(it) {
   const novo = !it; const tit = it?.titular || (S.tit === 'casal' ? 'nycolas' : S.tit);
-  const dataDef = S.mes === HOJE_YM ? HOJE : `${S.mes}-01`;
+  const dataDef = S.novaData || (S.mes === HOJE_YM ? HOJE : `${S.mes}-01`); S.novaData = null;
   let modo = it?.tipo || 'saida', para = outroTit(tit);
   if (it && it.caixinha && ['caixinha-aporte', 'caixinha-resgate', 'caixinha-mov'].includes(it.categoria)) {
     S.form = {id: it.id, virtual: !!it.virtual, recorrencia: it.recorrencia || null, modo: 'transf', tipo: it.tipo, valor: String(it.valor).replace('.', ','), descricao: it.descricao || '', categoria: it.categoria, fornecedor: '', natureza: 'transferencia',
@@ -4121,6 +4209,11 @@ document.addEventListener('click', async e => {
     case 'filtros': S.filtOpen = !S.filtOpen; render(); break;
     case 'sobraGuardar': sobraGuardar(); break;
     case 'sobraDispensar': saveConfig({sobraDispensada: {...(C().sobraDispensada || {}), [S.tit + '|' + HOJE_YM]: true}}); toast('Sobra mantida na conta neste mês.'); break;
+    case 'calDia': { const d = el.dataset.d, ab = S.calAb === undefined && window.innerWidth <= 820 ? calAncora() : S.calAb; S.diaSel = d; S.calAb = ab === d ? null : d; render(); break; }
+    case 'calModo': if (el.dataset.v === 'semana') S.diaSel = calAncora(); S.calModo = el.dataset.v; try { localStorage.setItem('pf.calModo', S.calModo); } catch (_) {} render(); break;
+    case 'calFiltro': S.calFiltro = el.dataset.v; render(); break;
+    case 'calSem': calIrSemana(Number(el.dataset.n)); break;
+    case 'calNovo': if (S.db && !S.readOnly) { S.novaData = el.dataset.d; openLanc(null); } break;
     case 'diaSel': S.diaSel = el.dataset.d; render(); break;
     case 'diaNav': { const base = S.diaSel?.startsWith(S.mes) ? S.diaSel : (S.mes === HOJE_YM ? HOJE : S.mes + '-01'); const d = new Date(base + 'T12:00:00'); d.setDate(d.getDate() + Number(el.dataset.n)); const iso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; if (iso.startsWith(S.mes)) { S.diaSel = iso; render(); } break; }
     case 'movDia': { const it = findItem(el.dataset.id); if (!it) break; const d = new Date((it.data || S.mes + '-01') + 'T12:00:00'); d.setDate(d.getDate() + Number(el.dataset.n)); await moverItem(el.dataset.id, `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`); break; }
@@ -4336,7 +4429,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Tab' && modal) { const f = [...$('#modal').querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea,a[href],[tabindex]:not([tabindex="-1"])')].filter(x => x.offsetParent !== null); if (f.length) { const a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } return; }
   if (modal || typing || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'n' && S.db && !S.readOnly) { e.preventDefault(); openLanc(null); }
-  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && $('#bar [data-act="mes"]')) { e.preventDefault(); S.mes = ymAdd(S.mes, e.key === 'ArrowLeft' ? -1 : 1); S.fatMes = null; S.cache = null; render(); }
+  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && $('#bar [data-act="mes"]')) { e.preventDefault(); if (S.view === 'calendario' && S.calModo === 'semana') { calIrSemana(e.key === 'ArrowLeft' ? -7 : 7); return; } S.mes = ymAdd(S.mes, e.key === 'ArrowLeft' ? -1 : 1); S.fatMes = null; S.cache = null; render(); }
 });
 
 boot().catch(err => { console.error(err); renderNoDb(); });
